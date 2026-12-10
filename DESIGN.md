@@ -43,3 +43,14 @@ Featured products come from the `destacado` flag.
 
 ## Motion
 Spring ease `cubic-bezier(.34,1.56,.64,1)` for small pops; expo-out for sheets. Signature moments: the color-shifting spotlight and the sticker flight to the bag. Reduced motion disables all.
+
+## Owner panel (`/panel`)
+Same brand as the store: logo (`Logo.astro`) and purple `#AD6CE6`.
+- `--morado` #AD6CE6: sidebar, main figure card, login. Text on it is ink; only the logo and the big figure are white.
+- `--morado-hondo` #8A3FD1: every data mark and primary button. One series = one color; pink only as the second part (computer vs. phone).
+- Heat map: one purple ramp, light to dark. Green/red only for up/down against the same days of the previous month.
+- Below 1000px the five sections are a fixed bottom bar (icon over label); the ink pill on Pedidos counts orders to confirm. From 1000px it is the purple sidebar.
+- Filled bar = sold; outlined bar = to confirm or not sold. Buttons are pills with a verb; order states are small 8px-radius tags, never pills.
+- Field outlines use `--borde` #9270AD (over 3:1); `--raya` is only for decorative lines.
+- Counts under 20 show the difference ("2 menos"), not a percentage.
+- Figures in Nunito 900; Bagel only for headings. Every chart has a hover/keyboard detail and a table or printed values.

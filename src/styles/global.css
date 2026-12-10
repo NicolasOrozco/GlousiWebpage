@@ -388,7 +388,7 @@ dialog[open] { animation: entra 0.45s var(--sal); }
 .contador button:hover { background: var(--algodon-2); }
 .contador output { min-width: 26px; text-align: center; font: 400 1.15rem/1 var(--f-display); }
 .ficha__solo { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 800; color: var(--wa); min-height: 44px; }
-.ficha__aviso { margin-top: 8px; font-weight: 700; color: var(--tinta-suave); }
+.ficha__aviso { margin: 8px 0 16px; font-weight: 700; color: var(--tinta-suave); }
 @media (min-width: 760px) {
   .ficha { width: min(880px, calc(100% - 48px)); margin: auto; }
   .ficha__caja { border-radius: 32px; grid-template-columns: 1fr 1.1fr; align-items: center; gap: 36px; padding: 40px; }

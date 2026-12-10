@@ -4,7 +4,7 @@ const archivos = import.meta.glob("../content/productos/*.json", { eager: true }
 
 export const CATEGORIAS = ["Labios", "Rostro", "Cuerpo", "Cabello", "Espejos", "Kits"];
 
-export function productos() {
+export function productos({ sinFoto = false } = {}) {
   return Object.entries(archivos)
     .map(([ruta, mod]) => {
       const d = mod.default ?? mod;
@@ -29,7 +29,7 @@ export function productos() {
         // precioMayorista se queda fuera a propósito: el sitio vende al detal.
       };
     })
-    .filter((p) => p.foto) // sin foto no se muestra
+    .filter((p) => p.foto || sinFoto) // sin foto no se muestra en la tienda; el panel sí los pide para avisar
     .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es"));
 }
 
