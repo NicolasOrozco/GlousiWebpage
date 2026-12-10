@@ -9,13 +9,42 @@ const pesos = (n) => "$" + Math.round(n).toLocaleString("es-CO").replace(/,/g, "
 const sinTildes = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /* ---------- estadísticas (anónimas) ---------- */
+// en los equipos con la clave del panel guardada solo se registran los pedidos: lo demás es la dueña mirando
+let esDuena = false;
+try { esDuena = !!localStorage.getItem("glousi_panel"); } catch {}
 function registrar(evento) {
+  if (esDuena) {
+    if (evento.t !== "pedido") return;
+    evento = { ...evento, u: 0 };
+  }
   try {
     const cuerpo = JSON.stringify(evento);
     if (!navigator.sendBeacon?.("/api/registrar", new Blob([cuerpo], { type: "application/json" }))) {
       fetch("/api/registrar", { method: "POST", body: cuerpo, keepalive: true, headers: { "content-type": "application/json" } }).catch(() => {});
     }
   } catch {}
+}
+
+// 1 solo la primera vez que esta visita da el paso (para el embudo del panel)
+function primera(paso) {
+  try {
+    const k = "glousi_paso_" + paso;
+    if (sessionStorage.getItem(k)) return 0;
+    sessionStorage.setItem(k, "1");
+    return 1;
+  } catch { return 0; }
+}
+function origen() {
+  const pista = `${new URLSearchParams(location.search).get("utm_source") || ""} ${document.referrer} ${navigator.userAgent}`.toLowerCase();
+  if (/instagram/.test(pista)) return "instagram";
+  if (/tiktok|bytedance|musical_ly/.test(pista)) return "tiktok";
+  if (/whatsapp|wa\.me/.test(pista)) return "whatsapp";
+  if (/facebook|fb\.com|fban|fbav/.test(pista)) return "facebook";
+  if (/(^|[ /.])google\./.test(pista) || /utm_source=google/i.test(location.search)) return "google";
+  return document.referrer && !document.referrer.startsWith(location.origin) ? "otro" : "directo";
+}
+if (primera("visita")) {
+  registrar({ t: "visita", u: 1, origen: origen(), equipo: matchMedia("(pointer: coarse)").matches || innerWidth < 760 ? "movil" : "computador" });
 }
 
 /* ---------- pedido guardado ---------- */
@@ -33,7 +62,7 @@ function agregar(id, opcion = "", cant = 1) {
   else pedido.push({ id, opcion, cant });
   guardar(); pintarPedido();
   sonar("agregar");
-  registrar({ t: "agregar", id, cant });
+  registrar({ t: "agregar", id, cant, u: primera("agregar") });
 }
 function cambiar(i, delta) {
   sonar(delta < 0 ? "quitar" : "elegir");
@@ -44,7 +73,21 @@ function cambiar(i, delta) {
 const totalPedido = () => pedido.reduce((s, l) => s + precioDe(porId.get(l.id), l.opcion) * l.cant, 0);
 const unidades = () => pedido.reduce((s, l) => s + l.cant, 0);
 
-function mensaje(lineas) {
+/* código del pedido: va en el mensaje de WhatsApp y en el panel, para encontrar el chat */
+const LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (n) => LETRAS[n % 32]).join("");
+const CLAVE_COD = "glousi_codigo_v1";
+let codigo = null; // { c, firma }: la firma dice con qué contenido se envió
+try { codigo = JSON.parse(localStorage.getItem(CLAVE_COD)); } catch {}
+const firma = (lineas) => JSON.stringify(lineas.map((l) => [l.id, l.opcion, l.cant]));
+// el mismo pedido conserva su código; si cambia después de enviarlo, es uno nuevo
+function codigoDe(lineas) {
+  if (!codigo?.c || (codigo.firma && codigo.firma !== firma(lineas))) guardarCodigo({ c: nuevoCodigo() });
+  return codigo.c;
+}
+function guardarCodigo(x) { codigo = x; try { localStorage.setItem(CLAVE_COD, JSON.stringify(x)); } catch {} }
+
+function mensaje(lineas, cod) {
   let total = 0;
   const filas = lineas.map((l) => {
     const p = porId.get(l.id);
@@ -52,7 +95,11 @@ function mensaje(lineas) {
     total += sub;
     return `• ${l.cant} × ${p.nombre}${l.opcion ? ` (${l.opcion})` : ""}: ${pesos(sub)}`;
   });
-  return `¡Hola Glousi! Quiero hacer este pedido:\n\n${filas.join("\n")}\n\nTotal: ${pesos(total)} (sin envío)\n\n¿Me confirman disponibilidad y envío?`;
+  return `¡Hola Glousi! Quiero hacer este pedido:\n\n${filas.join("\n")}\n\nTotal: ${pesos(total)} (sin envío)\nCódigo: ${cod}\n\n¿Me confirman disponibilidad y envío?`;
+}
+function registrarPedido(lineas, c) {
+  const items = lineas.map((l) => ({ id: l.id, cant: l.cant, op: l.opcion, sub: precioDe(porId.get(l.id), l.opcion) * l.cant }));
+  registrar({ t: "pedido", c, u: primera("pedido"), total: items.reduce((s, i) => s + i.sub, 0), items });
 }
 const enlaceWa = (texto) => `https://wa.me/${tienda.whatsapp}?text=${encodeURIComponent(texto)}`;
 
@@ -66,7 +113,7 @@ function pintarPedido() {
   $("#barra-n").textContent = n; $("#barra-total").textContent = pesos(total);
   $("#pedido-total").textContent = pesos(total);
   $("#pedido-vacio").hidden = n > 0; $("#pedido-pie").hidden = n === 0;
-  $("#pedido-enviar").href = n ? enlaceWa(mensaje(pedido)) : "#";
+  $("#pedido-enviar").href = n ? enlaceWa(mensaje(pedido, codigoDe(pedido))) : "#";
 
   const lista = $("#pedido-lista");
   lista.replaceChildren(...pedido.map((l, i) => {
@@ -124,7 +171,7 @@ function pegar() { bolsa.classList.remove("pega"); void bolsa.offsetWidth; bolsa
 
 /* ---------- ficha de producto ---------- */
 const ficha = $("#ficha");
-let actual = null, opcionElegida = "", cantidad = 1;
+let actual = null, opcionElegida = "", cantidad = 1, codigoSolo = "";
 function abrirFicha(id) {
   const p = porId.get(id); if (!p) return;
   actual = p; opcionElegida = ""; cantidad = 1;
@@ -153,13 +200,12 @@ function abrirFicha(id) {
   }));
   $(".ficha__acciones").hidden = p.agotado;
   $("#ficha-solo").hidden = p.agotado;
-  const aviso = $("#ficha-aviso");
-  aviso.hidden = !p.agotado;
-  aviso.textContent = "Por ahora está agotado. Escríbenos y te avisamos cuando vuelva.";
+  $("#ficha-aviso").hidden = !p.agotado;
+  $("#ficha-avisame").href = enlaceWa(`¡Hola Glousi! ¿Me avisan cuando vuelva ${p.nombre}?`);
   pintarFicha();
   ficha.showModal();
   sonar("abrir");
-  registrar({ t: "ver", id });
+  registrar({ t: "ver", id, u: primera("ver") });
 }
 function pintarFicha() {
   const p = actual;
@@ -170,8 +216,10 @@ function pintarFicha() {
   el.textContent = p.agotado ? "Agotado" : (varios && !opcionElegida ? "desde " + pesos(Math.min(...p.opciones.map((o) => o.precio || p.precio))) : pesos(precio * cantidad));
   $("#ficha-cant").textContent = cantidad;
   $("#ficha-agregar").textContent = cantidad > 1 ? `Agregar ${cantidad} al pedido` : "Agregar al pedido";
-  $("#ficha-solo").href = enlaceWa(mensaje([{ id: p.id, opcion: opcionElegida, cant: cantidad }]));
+  codigoSolo = nuevoCodigo();
+  $("#ficha-solo").href = enlaceWa(mensaje([{ id: p.id, opcion: opcionElegida, cant: cantidad }], codigoSolo));
 }
+$("#ficha-avisame").addEventListener("click", () => registrar({ t: "avisame", id: actual.id }));
 $("#ficha-menos").addEventListener("click", () => { cantidad = Math.max(1, cantidad - 1); pintarFicha(); sonar("quitar"); });
 $("#ficha-mas").addEventListener("click", () => { cantidad = Math.min(99, cantidad + 1); pintarFicha(); sonar("elegir"); });
 function faltaOpcion() {
@@ -193,7 +241,7 @@ $("#ficha-agregar").addEventListener("click", () => {
 $("#ficha-solo").addEventListener("click", (e) => {
   if (faltaOpcion()) { e.preventDefault(); return; }
   sonar("enviar");
-  registrar({ t: "pedido", total: precioDe(actual, opcionElegida) * cantidad, items: [{ id: actual.id, cant: cantidad }] });
+  registrarPedido([{ id: actual.id, opcion: opcionElegida, cant: cantidad }], codigoSolo);
 });
 
 /* ---------- abrir/cerrar diálogos ---------- */
@@ -208,7 +256,8 @@ $$("dialog").forEach((d) => {
 });
 $("#pedido-enviar").addEventListener("click", () => {
   sonar("enviar");
-  registrar({ t: "pedido", total: totalPedido(), items: pedido.map((l) => ({ id: l.id, cant: l.cant })) });
+  registrarPedido(pedido, codigo.c);
+  guardarCodigo({ c: codigo.c, firma: firma(pedido) });
 });
 $("#pedido-vaciar").addEventListener("click", () => { pedido = []; guardar(); pintarPedido(); sonar("quitar"); });
 $$("[data-grupo]").forEach((a) => a.addEventListener("click", () => registrar({ t: "grupo" })));
@@ -232,6 +281,14 @@ document.addEventListener("click", (e) => {
 const tarjetas = $$(".tarjeta"), rejilla = $("#rejilla");
 const ordenOriginal = [...tarjetas];
 let cat = "", q = "", orden = "";
+// cuenta la búsqueda cuando la persona deja de escribir
+let tBusca, ultimaBusca = "";
+function contarBusqueda(n) {
+  clearTimeout(tBusca);
+  const t = q.toLowerCase();
+  if (n < 0 || t.length < 3 || t === ultimaBusca) return; // con categoría elegida, "sin resultados" no es confiable
+  tBusca = setTimeout(() => { ultimaBusca = t; registrar({ t: "buscar", q: t, n }); }, 1500);
+}
 function filtrar() {
   const palabras = sinTildes(q).split(/\s+/).filter(Boolean);
   let visibles = 0, disp = 0;
@@ -250,6 +307,7 @@ function filtrar() {
   // agotados siempre al final
   lista.sort((a, b) => (a.dataset.agotado ? 1 : 0) - (b.dataset.agotado ? 1 : 0));
   rejilla.append(...lista);
+  contarBusqueda(cat ? -1 : visibles);
   $("#vacio").hidden = visibles > 0;
   $("#conteo").textContent = visibles === productos.length ? `${disp} disponibles de ${visibles}` : `${visibles} ${visibles === 1 ? "producto" : "productos"}${q ? ` para “${q}”` : ""}`;
 }
@@ -306,9 +364,9 @@ function sacarCarta() {
 $("#abrir-sorpresa").addEventListener("click", () => {
   mazo.replaceChildren(); recientes = [];
   sorpresa.showModal(); sacarCarta(); sonar("dado");
-  registrar({ t: "ver", id: elegido.id });
+  registrar({ t: "ver", id: elegido.id, u: primera("ver") });
 });
-$("#sorpresa-otro").addEventListener("click", () => { sacarCarta(); sonar("carta"); registrar({ t: "ver", id: elegido.id }); });
+$("#sorpresa-otro").addEventListener("click", () => { sacarCarta(); sonar("carta"); registrar({ t: "ver", id: elegido.id, u: primera("ver") }); });
 $("#sorpresa-quiero").addEventListener("click", () => {
   const p = elegido;
   if (p.opciones.length) { sorpresa.close(); abrirFicha(p.id); return; }
