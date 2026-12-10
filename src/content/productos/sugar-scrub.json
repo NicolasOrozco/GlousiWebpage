@@ -1,0 +1,13 @@
+{
+  "nombre": "Sugar scrub body",
+  "categoria": "Cuerpo",
+  "precio": 38000,
+  "precioMayorista": 26000,
+  "foto": "/fotos/sugar-scrub.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Exfoliante corporal de azúcar Vive Beauty.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 28
+}

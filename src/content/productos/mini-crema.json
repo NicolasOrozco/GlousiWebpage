@@ -1,0 +1,38 @@
+{
+  "nombre": "Mini crema humectante corporal",
+  "categoria": "Cuerpo",
+  "precio": 12000,
+  "precioMayorista": 9000,
+  "foto": "/fotos/mini-crema.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Crema humectante de 60 g, para llevar en el bolso.",
+  "opciones": [
+    {
+      "nombre": "Boomberry"
+    },
+    {
+      "nombre": "Green Glow"
+    },
+    {
+      "nombre": "Tropical Dream"
+    },
+    {
+      "nombre": "Euphoria"
+    },
+    {
+      "nombre": "Mango Pop"
+    },
+    {
+      "nombre": "Roses"
+    },
+    {
+      "nombre": "Soft Berry"
+    },
+    {
+      "nombre": "Coconut Vanilla"
+    }
+  ],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 26
+}

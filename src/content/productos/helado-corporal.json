@@ -1,0 +1,13 @@
+{
+  "nombre": "Helado corporal",
+  "categoria": "Cuerpo",
+  "precio": 26000,
+  "precioMayorista": 18000,
+  "foto": "/fotos/helado-corporal.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Mantequilla corporal Vive Beauty con textura de helado.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 29
+}

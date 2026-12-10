@@ -1,0 +1,13 @@
+{
+  "nombre": "Lápiz de cejas 3 en 1",
+  "categoria": "Rostro",
+  "precio": 9000,
+  "precioMayorista": 5200,
+  "foto": "/fotos/lapiz-cejas.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Peina, perfila y rellena: cepillo, lápiz y punta fina en uno.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 18
+}

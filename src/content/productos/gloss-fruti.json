@@ -1,0 +1,13 @@
+{
+  "nombre": "Gloss frutí mágico",
+  "categoria": "Labios",
+  "precio": 3500,
+  "precioMayorista": 2200,
+  "foto": "/fotos/gloss-fruti.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Gloss con caritas de colores y aroma frutal.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 5
+}

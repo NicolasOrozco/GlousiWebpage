@@ -1,0 +1,20 @@
+{
+  "nombre": "Gloss Intensamente 2 Trendy",
+  "categoria": "Labios",
+  "precio": 6000,
+  "precioMayorista": 4500,
+  "foto": "/fotos/gloss-intensamente.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Gloss Trendy edición Intensamente 2.",
+  "opciones": [
+    {
+      "nombre": "Tristeza"
+    },
+    {
+      "nombre": "Ansiedad"
+    }
+  ],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 13
+}

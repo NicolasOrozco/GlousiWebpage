@@ -1,0 +1,13 @@
+{
+  "nombre": "Espejo de Stitch para bolso",
+  "categoria": "Espejos",
+  "precio": 4000,
+  "precioMayorista": 2200,
+  "foto": "/fotos/espejo-stitch.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Espejo compacto de bolso con diseño de Stitch.",
+  "opciones": [],
+  "agotado": true,
+  "nuevo": false,
+  "orden": 42
+}

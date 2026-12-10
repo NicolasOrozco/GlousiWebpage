@@ -1,0 +1,79 @@
+---
+import "@fontsource/bagel-fat-one/latin-400.css";
+import "@fontsource-variable/nunito/index.css";
+import "../styles/global.css";
+import "../styles/panel.css";
+import { productos } from "../lib/catalogo.js";
+const nombres = JSON.stringify(Object.fromEntries(productos().map((p) => [p.id, { n: p.nombre, f: p.foto }])));
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Panel | Glousi</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="panel">
+    <header class="panel__cab">
+      <div class="envoltura panel__fila">
+        <a class="marca" href="/"><span class="marca__nombre">glousi</span></a>
+        <span class="panel__titulo">Panel de la tienda</span>
+        <a class="panel__link" href="/admin/">Editar productos</a>
+      </div>
+    </header>
+
+    <main class="envoltura panel__main">
+      <form class="acceso" id="acceso" hidden>
+        <h1>Entra al panel</h1>
+        <p>Escribe la clave del panel. Se queda guardada en este equipo.</p>
+        <label class="sr" for="clave">Clave del panel</label>
+        <input id="clave" type="password" autocomplete="current-password" required />
+        <button class="boton boton--tinta" type="submit">Entrar</button>
+        <p class="acceso__error" id="acceso-error" role="alert"></p>
+      </form>
+
+      <div id="tablero" hidden>
+        <div class="tablero__cab">
+          <h1>Así va el mes</h1>
+          <label class="orden"><span class="sr">Mes</span><select id="mes"></select></label>
+        </div>
+        <p class="tablero__nota">Cuenta los pedidos que los clientes <b>enviaron</b> a WhatsApp desde la página. No son ventas confirmadas: el cierre sigue en el chat.</p>
+
+        <dl class="cifras">
+          <div><dt>Pedidos enviados</dt><dd class="num" id="c-pedidos">0</dd></div>
+          <div><dt>Valor de esos pedidos</dt><dd class="num" id="c-valor">$0</dd></div>
+          <div><dt>Pedido promedio</dt><dd class="num" id="c-prom">$0</dd></div>
+          <div><dt>Clics al grupo de mayoristas</dt><dd class="num" id="c-grupo">0</dd></div>
+        </dl>
+
+        <section class="bloque">
+          <h2>Pedidos por día</h2>
+          <ol class="dias" id="dias"></ol>
+          <p class="bloque__vacio" id="dias-vacio" hidden>Todavía no hay pedidos este mes.</p>
+        </section>
+
+        <div class="bloques">
+          <section class="bloque">
+            <h2>Lo más pedido</h2>
+            <ol class="ranking" id="r-pedidos"></ol>
+          </section>
+          <section class="bloque">
+            <h2>Lo más visto</h2>
+            <ol class="ranking" id="r-vistos"></ol>
+          </section>
+          <section class="bloque">
+            <h2>Miran pero no piden</h2>
+            <p class="bloque__ayuda">Productos con muchas visitas y pocos pedidos. Vale la pena revisar su foto, precio o descripción.</p>
+            <ol class="ranking" id="r-oportunidad"></ol>
+          </section>
+        </div>
+        <button class="pedido__vaciar" type="button" id="salir">Salir del panel</button>
+      </div>
+    </main>
+
+    <script type="application/json" id="nombres" set:html={nombres}></script>
+    <script src="../scripts/panel.js"></script>
+  </body>
+</html>

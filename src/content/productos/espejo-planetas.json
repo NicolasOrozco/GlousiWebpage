@@ -1,0 +1,13 @@
+{
+  "nombre": "Espejo de planetas para bolso",
+  "categoria": "Espejos",
+  "precio": 4000,
+  "precioMayorista": 2200,
+  "foto": "/fotos/espejo-planetas.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Espejo compacto de bolso con diseño de planetas.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 40
+}

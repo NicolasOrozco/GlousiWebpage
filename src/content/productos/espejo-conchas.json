@@ -1,0 +1,13 @@
+{
+  "nombre": "Espejo conchas",
+  "categoria": "Espejos",
+  "precio": 6000,
+  "precioMayorista": 4000,
+  "foto": "/fotos/espejo-conchas.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Espejo compacto con diseños marinos surtidos.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 39
+}

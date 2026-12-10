@@ -1,0 +1,13 @@
+{
+  "nombre": "Toalla de microfibra anti frizz",
+  "categoria": "Cabello",
+  "precio": 10000,
+  "precioMayorista": 5500,
+  "foto": "/fotos/toalla-microfibra.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Toalla turbante de microfibra para secar el cabello. Varios colores.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 35
+}

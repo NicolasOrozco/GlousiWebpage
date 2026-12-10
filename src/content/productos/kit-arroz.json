@@ -1,0 +1,26 @@
+{
+  "nombre": "Kit hidratante de arroz Bioaqua",
+  "categoria": "Cabello",
+  "precio": 15000,
+  "precioMayorista": 10000,
+  "foto": "/fotos/kit-arroz.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Línea capilar Rice Raw Pulp con extracto de arroz. Elige el producto.",
+  "opciones": [
+    {
+      "nombre": "Shampoo",
+      "precio": 15000
+    },
+    {
+      "nombre": "Acondicionador",
+      "precio": 15000
+    },
+    {
+      "nombre": "Mascarilla",
+      "precio": 11000
+    }
+  ],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 34
+}

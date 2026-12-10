@@ -1,0 +1,13 @@
+{
+  "nombre": "Sérum Strawberry Sadoer",
+  "categoria": "Rostro",
+  "precio": null,
+  "precioMayorista": null,
+  "foto": "/fotos/serum-strawberry.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Sérum facial Strawberry de Sadoer.",
+  "opciones": [],
+  "agotado": true,
+  "nuevo": false,
+  "orden": 22
+}

@@ -1,0 +1,13 @@
+{
+  "nombre": "Espejo love",
+  "categoria": "Espejos",
+  "precio": 9000,
+  "precioMayorista": 5900,
+  "foto": "/fotos/espejo-love.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Espejo compacto doble con aumento 2X. Diseños surtidos.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 38
+}

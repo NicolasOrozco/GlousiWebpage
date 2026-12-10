@@ -1,0 +1,13 @@
+{
+  "nombre": "Brillo Ushas Care Plus",
+  "categoria": "Labios",
+  "precio": 7500,
+  "precioMayorista": 4700,
+  "foto": "/fotos/brillo-ushas.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Lip oil Care Plus de Ushas.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 10
+}

@@ -1,0 +1,13 @@
+{
+  "nombre": "Cepillo facial Delicate",
+  "categoria": "Rostro",
+  "precio": 5500,
+  "precioMayorista": 3300,
+  "foto": "/fotos/cepillo-facial.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Cepillo de silicona para limpieza facial.",
+  "opciones": [],
+  "agotado": true,
+  "nuevo": false,
+  "orden": 21
+}

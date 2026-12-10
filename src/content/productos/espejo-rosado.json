@@ -1,0 +1,13 @@
+{
+  "nombre": "Espejo rosado para bolso",
+  "categoria": "Espejos",
+  "precio": 4000,
+  "precioMayorista": 2200,
+  "foto": "/fotos/espejo-rosado.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Espejo compacto rosado para el bolso.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 41
+}

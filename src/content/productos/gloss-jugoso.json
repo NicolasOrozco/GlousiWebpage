@@ -1,0 +1,14 @@
+{
+  "nombre": "Gloss hidratante jugoso",
+  "categoria": "Labios",
+  "precio": 5000,
+  "precioMayorista": 3200,
+  "foto": "/fotos/gloss-jugoso.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Gloss hidratante con tapa de corazón.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 6,
+  "enfoque": "50% 50%"
+}

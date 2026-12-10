@@ -1,0 +1,13 @@
+{
+  "nombre": "Body splash Vive",
+  "categoria": "Cuerpo",
+  "precio": 26000,
+  "precioMayorista": 18000,
+  "foto": "/fotos/body-splash.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Body splash Vive Beauty. Varios aromas.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 31
+}

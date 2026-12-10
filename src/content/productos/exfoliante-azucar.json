@@ -1,0 +1,13 @@
+{
+  "nombre": "Exfoliante corporal de azúcar",
+  "categoria": "Cuerpo",
+  "precio": 38000,
+  "precioMayorista": 26000,
+  "foto": "/fotos/exfoliante-azucar.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Exfoliante corporal de azúcar Vive Beauty. Varios aromas.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 27
+}

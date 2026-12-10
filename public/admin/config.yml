@@ -1,0 +1,83 @@
+# Editor de productos de Glousi (Decap CMS).
+# Cada cambio guardado aquí crea un commit en GitHub y Netlify vuelve a publicar la página (1-2 min).
+backend:
+  name: git-gateway
+  branch: main
+locale: es
+site_url: /
+display_url: /
+logo_url: /favicon.svg
+media_folder: public/fotos
+public_folder: /fotos
+
+collections:
+  - name: productos
+    label: Productos
+    label_singular: Producto
+    folder: src/content/productos
+    extension: json
+    format: json
+    create: true
+    delete: true
+    slug: "{{nombre}}"
+    identifier_field: nombre
+    summary: "{{nombre}} · {{categoria}} · ${{precio}}"
+    sortable_fields: [nombre, categoria, precio, orden]
+    view_filters:
+      - { label: Agotados, field: agotado, pattern: true }
+      - { label: Nuevos, field: nuevo, pattern: true }
+    view_groups:
+      - { label: Categoría, field: categoria }
+    fields:
+      - { label: Nombre, name: nombre, widget: string }
+      - label: Categoría
+        name: categoria
+        widget: select
+        options: [Labios, Rostro, Cuerpo, Cabello, Espejos, Kits]
+      - { label: "Precio al público (COP, sin puntos)", name: precio, widget: number, value_type: int, min: 0, required: false, hint: "Es el precio que ve el cliente. Ejemplo: 6000" }
+      - { label: "Precio mayorista (COP, solo referencia interna)", name: precioMayorista, widget: number, value_type: int, min: 0, required: false, hint: "No se muestra en la página. Sirve para tener todo en un solo lugar." }
+      - { label: Foto, name: foto, widget: image, required: false, hint: "Foto vertical (4:5), idealmente de 800 × 1000 px o más." }
+      - label: Cómo mostrar la foto
+        name: ajuste
+        widget: select
+        default: cubrir
+        options:
+          - { label: "Llenar el recuadro (fotos verticales)", value: cubrir }
+          - { label: "Mostrarla completa (fotos horizontales o con texto)", value: contener }
+      - label: Punto de enfoque de la foto
+        name: enfoque
+        widget: select
+        default: "50% 50%"
+        required: false
+        hint: "Qué parte de la foto se ve cuando se recorta."
+        options:
+          - { label: Izquierda, value: "15% 50%" }
+          - { label: Centro, value: "50% 50%" }
+          - { label: Derecha, value: "80% 50%" }
+      - { label: Descripción, name: descripcion, widget: text, required: false }
+      - label: Opciones (tonos, aromas, colores…)
+        name: opciones
+        widget: list
+        required: false
+        summary: "{{fields.nombre}}"
+        fields:
+          - { label: Nombre de la opción, name: nombre, widget: string }
+          - { label: "Precio propio (opcional, si cambia)", name: precio, widget: number, value_type: int, required: false }
+      - { label: Agotado, name: agotado, widget: boolean, default: false }
+      - { label: "Marcar como nuevo", name: nuevo, widget: boolean, default: false }
+      - { label: "Orden en el catálogo (1 = primero)", name: orden, widget: number, value_type: int, default: 100 }
+
+  - name: tienda
+    label: Datos de la tienda
+    files:
+      - name: tienda
+        label: Contacto y mayoristas
+        file: src/data/tienda.json
+        format: json
+        fields:
+          - { label: Nombre, name: nombre, widget: string }
+          - { label: "WhatsApp para pedidos (con 57, sin espacios)", name: whatsapp, widget: string, pattern: ['^57\d{10}$', "Debe empezar por 57 y tener 12 dígitos"] }
+          - { label: "WhatsApp como se muestra", name: whatsappVisible, widget: string }
+          - { label: Enlace del grupo de mayoristas, name: grupoMayoristas, widget: string }
+          - { label: "Compra mínima de mayorista (unidades)", name: minimoMayorista, widget: number, value_type: int, min: 1 }
+          - { label: País o ciudad, name: ciudad, widget: string }

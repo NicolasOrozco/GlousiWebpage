@@ -1,0 +1,14 @@
+{
+  "nombre": "Lip liner Kiss Definition",
+  "categoria": "Labios",
+  "precio": 14000,
+  "precioMayorista": 9500,
+  "foto": "/fotos/lip-liner.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Delineador de labios de punta cremosa. 4 tonos disponibles.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 14,
+  "enfoque": "15% 50%"
+}

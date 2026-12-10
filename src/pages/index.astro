@@ -1,0 +1,284 @@
+---
+import "@fontsource/bagel-fat-one/latin-400.css";
+import "@fontsource-variable/nunito/index.css";
+import "../styles/global.css";
+import Icono from "../components/Icono.astro";
+import { productos, tienda, CATEGORIAS, pesos } from "../lib/catalogo.js";
+
+const lista = productos();
+const disponibles = lista.filter((p) => !p.agotado);
+// stickers de la portada: productos con foto vertical y disponibles
+const portada = ["gloss-magic-sandia", "espejo-concha", "helado-corporal", "gloss-conejito", "gorro-satin", "body-lotion-cherry", "espejo-planetas"]
+  .map((id) => lista.find((p) => p.id === id))
+  .filter(Boolean);
+const conteo = Object.fromEntries(CATEGORIAS.map((c) => [c, lista.filter((p) => p.categoria === c).length]));
+const desde = (p) => {
+  const precios = [p.precio, ...p.opciones.map((o) => o.precio)].filter(Boolean);
+  return Math.min(...precios);
+};
+const variosPrecios = (p) => new Set(p.opciones.map((o) => o.precio).filter(Boolean)).size > 1;
+const datos = JSON.stringify({ tienda: { whatsapp: tienda.whatsapp, grupo: tienda.grupoMayoristas }, productos: lista });
+const titulo = "Glousi | Maquillaje, skincare y accesorios";
+const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido y envíalo por WhatsApp.";
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <meta name="theme-color" content="#FF4FA0" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/fotos/gloss-magic-sandia.webp" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      /* invitaciones del editor: llevar el enlace del correo a /admin */
+      if (/(invite|recovery|confirmation|email_change)_token=/.test(location.hash)) location.replace("/admin/" + location.hash);
+    </script>
+  </head>
+  <body>
+    <a class="saltar" href="#catalogo">Saltar al catálogo</a>
+
+    <header class="cabecera" id="cabecera">
+      <div class="envoltura cabecera__fila">
+        <a class="marca" href="/" aria-label="Glousi, inicio">
+          <span class="marca__nombre">glousi</span>
+        </a>
+        <nav class="cabecera__nav" aria-label="Secciones">
+          <a href="#catalogo">Catálogo</a>
+          <a href="#mayoristas">Mayoristas</a>
+          <a href="#como-pedir">Cómo pedir</a>
+        </nav>
+        <button class="bolsa" id="abrir-bolsa" type="button" aria-label="Ver mi pedido, 0 productos">
+          <Icono nombre="bolsa" />
+          <span class="bolsa__n" id="bolsa-n" hidden>0</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="portada" aria-labelledby="titulo-portada">
+        <div class="envoltura portada__rejilla">
+          <div class="portada__texto">
+            <h1 id="titulo-portada">Gloss, cremas y espejitos que se antojan.</h1>
+            <p class="portada__sub">
+              {lista.length} productos de Glousi con su precio a la vista. Arma tu pedido aquí y
+              envíalo por WhatsApp: te confirmamos disponibilidad y envío.
+            </p>
+            <form class="buscador" role="search" id="buscador-portada">
+              <label class="sr" for="q-portada">Buscar productos</label>
+              <Icono nombre="lupa" />
+              <input id="q-portada" type="search" placeholder="Busca gloss, espejos…" autocomplete="off" enterkeyhint="search" />
+              <button class="boton boton--tinta" type="submit">Buscar</button>
+            </form>
+          </div>
+
+          <div class="hoja" id="hoja" aria-label="Algunos productos. Toca uno para verlo.">
+            {portada.map((p, i) => (
+              <button class={`calco calco--${i}`} type="button" data-ver={p.id} style={`--g:${[-7, 5, -3, 8, -5, 4, -9][i]}deg`}>
+                <img src={p.foto} alt={p.nombre} width="256" height="320" loading={i < 3 ? "eager" : "lazy"} decoding="async" draggable="false" />
+                <span class="calco__precio num">{pesos(p.precio)}</span>
+              </button>
+            ))}
+            <p class="hoja__pista" aria-hidden="true"><span class="pista-fina">Arrástralos o tócalos</span><span class="pista-tactil">Toca uno para verlo</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="catalogo" id="catalogo" aria-labelledby="titulo-catalogo">
+        <div class="envoltura">
+          <div class="catalogo__cabeza">
+            <h2 id="titulo-catalogo">El catálogo</h2>
+            <p class="catalogo__conteo" id="conteo" aria-live="polite">{disponibles.length} disponibles de {lista.length}</p>
+          </div>
+
+          <div class="filtros">
+            <div class="pestanas" role="group" aria-label="Categorías">
+              <button type="button" class="pestana" aria-pressed="true" data-cat="">Todo</button>
+              {CATEGORIAS.filter((c) => conteo[c]).map((c) => (
+                <button type="button" class="pestana" aria-pressed="false" data-cat={c}>{c}<span class="num">{conteo[c]}</span></button>
+              ))}
+            </div>
+            <div class="filtros__fila">
+              <div class="buscador buscador--chico">
+                <label class="sr" for="q">Buscar en el catálogo</label>
+                <Icono nombre="lupa" />
+                <input id="q" type="search" placeholder="Buscar" autocomplete="off" />
+              </div>
+              <label class="orden">
+                <span class="sr">Ordenar</span>
+                <select id="orden">
+                  <option value="">Recomendados</option>
+                  <option value="menor">Menor precio</option>
+                  <option value="mayor">Mayor precio</option>
+                  <option value="az">Nombre A–Z</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <ul class="rejilla" id="rejilla">
+            {lista.map((p, i) => (
+              <li class="tarjeta" data-id={p.id} data-cat={p.categoria} data-precio={p.precio ?? ""} data-nombre={p.nombre} data-agotado={p.agotado ? "1" : ""}>
+                <button class="tarjeta__foto" type="button" data-ver={p.id} aria-label={`Ver ${p.nombre}`} style={`--g:${[-1.6, 1.2, -0.8, 1.8, -1.2, 0.9][i % 6]}deg`}>
+                  {p.foto ? (
+                    <img class={`foto foto--${p.ajuste}`} style={`--enfoque:${p.enfoque}`} src={p.foto} alt="" width="256" height="320" loading={i < 8 ? "eager" : "lazy"} decoding="async" />
+                  ) : (
+                    <span class="sinfoto" aria-hidden="true">
+                      <span class="sinfoto__n">{p.nombre.match(/(\d+) productos/)?.[1] ?? "Kit"}</span>
+                      <span class="sinfoto__t">productos<br />en un kit</span>
+                    </span>
+                  )}
+                  {p.nuevo && !p.agotado && <span class="holo">Nuevo</span>}
+                </button>
+                <div class="tarjeta__info">
+                  <h3 class="tarjeta__nombre">{p.nombre}</h3>
+                  {p.opciones.length > 0 && <p class="tarjeta__opc">{p.opciones.length} opciones</p>}
+                </div>
+                <div class="tarjeta__pie">
+                  {p.agotado ? (
+                    <span class="precio precio--agotado">Agotado</span>
+                  ) : (
+                    <span class="precio num">{variosPrecios(p) && <small>desde </small>}{pesos(desde(p))}</span>
+                  )}
+                  <button class="mas" type="button" data-agregar={p.id} aria-label={`Agregar ${p.nombre} al pedido`} disabled={p.agotado}>
+                    <Icono nombre="mas" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div class="vacio" id="vacio" hidden>
+            <p class="vacio__t">No encontramos ese producto.</p>
+            <p>Prueba con otra palabra o quita el filtro. Si no lo ves, pregúntanos: quizá lo tenemos.</p>
+            <div class="vacio__acciones">
+              <button class="boton boton--borde" type="button" id="limpiar">Quitar filtros</button>
+              <a class="boton boton--tinta" href={`https://wa.me/${tienda.whatsapp}?text=${encodeURIComponent("¡Hola Glousi! ¿Tienen este producto?")}`} target="_blank" rel="noopener">Preguntar por WhatsApp</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="mayoristas" id="mayoristas" aria-labelledby="titulo-mayoristas">
+        <div class="envoltura mayoristas__rejilla">
+          <div>
+            <h2 id="titulo-mayoristas">¿Vendes maquillaje? Compra al por mayor.</h2>
+            <p>
+              Los precios de mayorista se publican en nuestro grupo de WhatsApp, con cada producto
+              nuevo apenas llega. Únete y haz tu pedido por allá.
+            </p>
+            <a class="boton boton--blanco" href={tienda.grupoMayoristas} target="_blank" rel="noopener" data-grupo>
+              <Icono nombre="whatsapp" /> Unirme al grupo de mayoristas
+            </a>
+          </div>
+          <div class="sello" aria-label={`Compra mínima de ${tienda.minimoMayorista} unidades`}>
+            <span class="sello__k">compra mínima</span>
+            <span class="sello__n num">{tienda.minimoMayorista}</span>
+            <span class="sello__k">unidades</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="pasos" id="como-pedir" aria-labelledby="titulo-pasos">
+        <div class="envoltura">
+          <h2 id="titulo-pasos">Pedir es así</h2>
+          <p class="pasos__sub">Sin registrarte y sin pagar en línea. Todo termina en un chat de WhatsApp.</p>
+          <ol class="pasos__lista">
+            <li style="--g:-2deg">
+              <span class="pasos__n">1</span>
+              <h3>Elige</h3>
+              <p>Busca o filtra por categoría y toca un producto para ver su foto y opciones.</p>
+            </li>
+            <li style="--g:1.5deg">
+              <span class="pasos__n">2</span>
+              <h3>Arma tu pedido</h3>
+              <p>Agrega lo que quieras y ajusta cantidades. Tu pedido queda guardado aunque cierres la página.</p>
+            </li>
+            <li style="--g:-1deg">
+              <span class="pasos__n">3</span>
+              <h3>Envíalo por WhatsApp</h3>
+              <p>Con un toque nos llega la lista con el total. Te confirmamos disponibilidad y envío.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </main>
+
+    <footer class="pie">
+      <div class="envoltura pie__rejilla">
+        <div>
+          <p class="pie__marca">glousi</p>
+          <p>Maquillaje, skincare y accesorios. Pedidos por WhatsApp, envío coordinado.</p>
+        </div>
+        <div class="pie__enlaces">
+          <a href={`https://wa.me/${tienda.whatsapp}`} target="_blank" rel="noopener"><Icono nombre="whatsapp" /> {tienda.whatsappVisible}</a>
+          <a href={tienda.grupoMayoristas} target="_blank" rel="noopener" data-grupo>Grupo de mayoristas</a>
+        </div>
+        <p class="pie__legal">Precios al detal en pesos colombianos (COP). Sujeto a disponibilidad. © {new Date().getFullYear()} Glousi</p>
+      </div>
+    </footer>
+
+    <!-- barra inferior en celular -->
+    <button class="barra-pedido" id="barra-pedido" type="button" hidden>
+      <span><Icono nombre="bolsa" /> Ver pedido <b class="num" id="barra-n">0</b></span>
+      <span class="num" id="barra-total">$0</span>
+    </button>
+
+    <dialog class="ficha" id="ficha" aria-labelledby="ficha-nombre">
+      <div class="ficha__caja">
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><Icono nombre="x" /></button>
+        <div class="ficha__foto" id="ficha-foto"></div>
+        <div class="ficha__info">
+          <p class="ficha__cat" id="ficha-cat"></p>
+          <h2 id="ficha-nombre"></h2>
+          <p class="ficha__precio num" id="ficha-precio"></p>
+          <p class="ficha__desc" id="ficha-desc"></p>
+          <fieldset class="ficha__opciones" id="ficha-opciones" hidden>
+            <legend>Elige una opción</legend>
+            <div class="chips" id="ficha-chips"></div>
+          </fieldset>
+          <div class="ficha__acciones">
+            <div class="contador" aria-label="Cantidad">
+              <button type="button" id="ficha-menos" aria-label="Quitar uno"><Icono nombre="menos" /></button>
+              <output id="ficha-cant" class="num">1</output>
+              <button type="button" id="ficha-mas" aria-label="Agregar uno"><Icono nombre="mas" /></button>
+            </div>
+            <button class="boton boton--tinta boton--ancho" type="button" id="ficha-agregar">Agregar al pedido</button>
+          </div>
+          <a class="ficha__solo" id="ficha-solo" href="#" target="_blank" rel="noopener"><Icono nombre="whatsapp" /> Pedir solo este por WhatsApp</a>
+          <p class="ficha__aviso" id="ficha-aviso" hidden></p>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="pedido" id="pedido" aria-labelledby="pedido-titulo">
+      <div class="pedido__caja">
+        <div class="pedido__cabeza">
+          <h2 id="pedido-titulo">Mi pedido</h2>
+          <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><Icono nombre="x" /></button>
+        </div>
+        <ul class="pedido__lista" id="pedido-lista"></ul>
+        <div class="pedido__vacio" id="pedido-vacio">
+          <p class="pedido__vacio-t">Tu bolsa está vacía.</p>
+          <p>Toca el <b>+</b> de cualquier producto para empezar.</p>
+          <button class="boton boton--borde" type="button" data-cerrar>Ver el catálogo</button>
+        </div>
+        <div class="pedido__pie" id="pedido-pie">
+          <div class="pedido__total"><span>Total (sin envío)</span><b class="num" id="pedido-total">$0</b></div>
+          <a class="boton boton--whatsapp boton--ancho" id="pedido-enviar" href="#" target="_blank" rel="noopener"><Icono nombre="whatsapp" /> Enviar pedido por WhatsApp</a>
+          <p class="pedido__nota">Se abre WhatsApp con tu pedido ya escrito: solo toca enviar.</p>
+          <button class="pedido__vaciar" type="button" id="pedido-vaciar">Vaciar pedido</button>
+        </div>
+      </div>
+    </dialog>
+
+    <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
+
+    <script type="application/json" id="datos" set:html={datos}></script>
+    <script src="../scripts/tienda.js"></script>
+  </body>
+</html>

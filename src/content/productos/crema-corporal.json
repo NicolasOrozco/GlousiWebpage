@@ -1,0 +1,32 @@
+{
+  "nombre": "Crema corporal Vive Beauty 200 g",
+  "categoria": "Cuerpo",
+  "precio": 22000,
+  "precioMayorista": 15000,
+  "foto": "/fotos/crema-corporal.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Crema corporal en tubo de 200 g.",
+  "opciones": [
+    {
+      "nombre": "Boomberry"
+    },
+    {
+      "nombre": "Euphoria"
+    },
+    {
+      "nombre": "Mango Pop"
+    },
+    {
+      "nombre": "Roses"
+    },
+    {
+      "nombre": "Soft Berry"
+    },
+    {
+      "nombre": "Coconut Vanilla"
+    }
+  ],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 25
+}

@@ -1,0 +1,13 @@
+{
+  "nombre": "Gloss watermelon",
+  "categoria": "Labios",
+  "precio": 5000,
+  "precioMayorista": 3400,
+  "foto": "/fotos/gloss-watermelon.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Gloss en frasco de sandía con aplicador.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": true,
+  "orden": 2
+}

@@ -1,0 +1,14 @@
+{
+  "nombre": "Corrector de ojeras Anik",
+  "categoria": "Rostro",
+  "precio": 24000,
+  "precioMayorista": 16300,
+  "foto": "/fotos/corrector-ojeras.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Corrector de textura hidratante y cobertura media-alta. 5 tonos disponibles.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 16,
+  "enfoque": "15% 50%"
+}

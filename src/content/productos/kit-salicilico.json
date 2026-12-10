@@ -1,0 +1,13 @@
+{
+  "nombre": "Kit de ácido salicílico viajero Bioaqua",
+  "categoria": "Rostro",
+  "precio": 15500,
+  "precioMayorista": 11000,
+  "foto": "/fotos/kit-salicilico.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Rutina facial de 5 productos en tamaño viaje: limpiador, tónico, sérum, loción y crema.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 20
+}

@@ -1,0 +1,14 @@
+{
+  "nombre": "Rubor compacto Anik",
+  "categoria": "Rostro",
+  "precio": 20000,
+  "precioMayorista": 13000,
+  "foto": "/fotos/rubor-compacto.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Rubor en polvo compacto. 3 tonos disponibles.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 17,
+  "enfoque": "15% 50%"
+}

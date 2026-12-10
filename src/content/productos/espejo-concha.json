@@ -1,0 +1,13 @@
+{
+  "nombre": "Espejo concha",
+  "categoria": "Espejos",
+  "precio": 15000,
+  "precioMayorista": 9000,
+  "foto": "/fotos/espejo-concha.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Espejo compacto en forma de concha, con aumento 2X.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 37
+}

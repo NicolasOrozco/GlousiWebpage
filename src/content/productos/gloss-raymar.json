@@ -1,0 +1,13 @@
+{
+  "nombre": "Gloss mágico Raymar",
+  "categoria": "Labios",
+  "precio": 4200,
+  "precioMayorista": 3200,
+  "foto": "/fotos/gloss-raymar.webp",
+  "ajuste": "cubrir",
+  "descripcion": "Gloss mágico con hojuelas doradas.",
+  "opciones": [],
+  "agotado": false,
+  "nuevo": false,
+  "orden": 7
+}
