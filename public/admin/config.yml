@@ -36,7 +36,7 @@ collections:
         options: [Labios, Rostro, Cuerpo, Cabello, Espejos, Kits]
       - { label: "Precio al público (COP, sin puntos)", name: precio, widget: number, value_type: int, min: 0, required: false, hint: "Es el precio que ve el cliente. Ejemplo: 6000" }
       - { label: "Precio mayorista (COP, solo referencia interna)", name: precioMayorista, widget: number, value_type: int, min: 0, required: false, hint: "No se muestra en la página. Sirve para tener todo en un solo lugar." }
-      - { label: Foto, name: foto, widget: image, required: false, hint: "Foto vertical (4:5), idealmente de 800 × 1000 px o más." }
+      - { label: Foto, name: foto, widget: image, required: true, hint: "Obligatoria. Foto vertical (4:5), idealmente de 800 × 1000 px o más." }
       - label: Cómo mostrar la foto
         name: ajuste
         widget: select

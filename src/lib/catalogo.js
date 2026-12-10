@@ -29,6 +29,7 @@ export function productos() {
         // precioMayorista se queda fuera a propósito: el sitio vende al detal.
       };
     })
+    .filter((p) => p.foto) // sin foto no se muestra
     .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es"));
 }
 

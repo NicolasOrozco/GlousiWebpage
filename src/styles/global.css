@@ -821,3 +821,18 @@ dialog[open] { animation: entra 0.45s var(--sal); }
   .vitrina__anillo, .burbuja { animation: none !important; }
   .burbuja { bottom: auto; top: calc(10% + var(--d) * -5%); }
 }
+
+/* --- botón de sonido --- */
+.sonido {
+  width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; margin-left: auto;
+  background: rgba(255, 255, 255, 0.22); color: var(--tinta); transition: background-color 0.2s, transform 0.35s var(--resorte);
+}
+@media (min-width: 760px) { .sonido { margin-left: 4px; } }
+.sonido:hover { background: rgba(255, 255, 255, 0.45); transform: rotate(-8deg); }
+.cabecera.solida .sonido { background: var(--algodon-2); }
+.sonido .ico-off { display: none; }
+.sonido[aria-pressed="false"] .ico-on { display: none; }
+.sonido[aria-pressed="false"] .ico-off { display: block; }
+.sonido[aria-pressed="false"] { opacity: 0.75; }
+.cabecera__fila { gap: 10px; }
+@media (min-width: 760px) { .cabecera__fila { gap: 16px; } }

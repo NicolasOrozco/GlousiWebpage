@@ -1,4 +1,5 @@
 /* Glousi: catálogo, pedido y envío por WhatsApp. */
+import { sonar, alternarSonido, sonidoActivo } from "./sonidos.js";
 const { tienda, productos } = JSON.parse(document.getElementById("datos").textContent);
 const porId = new Map(productos.map((p) => [p.id, p]));
 const $ = (s, r = document) => r.querySelector(s);
@@ -31,9 +32,11 @@ function agregar(id, opcion = "", cant = 1) {
   if (l) l.cant = Math.min(99, l.cant + cant);
   else pedido.push({ id, opcion, cant });
   guardar(); pintarPedido();
+  sonar("agregar");
   registrar({ t: "agregar", id, cant });
 }
 function cambiar(i, delta) {
+  sonar(delta < 0 ? "quitar" : "elegir");
   pedido[i].cant += delta;
   if (pedido[i].cant <= 0) pedido.splice(i, 1);
   guardar(); pintarPedido();
@@ -142,7 +145,7 @@ function abrirFicha(id) {
       const s = document.createElement("small"); s.textContent = pesos(o.precio); b.append(s);
     }
     b.addEventListener("click", () => {
-      opcionElegida = o.nombre; fs.classList.remove("falta");
+      opcionElegida = o.nombre; fs.classList.remove("falta"); sonar("elegir");
       $$(".chip", fs).forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
       pintarFicha();
     });
@@ -155,6 +158,7 @@ function abrirFicha(id) {
   aviso.textContent = "Por ahora está agotado. Escríbenos y te avisamos cuando vuelva.";
   pintarFicha();
   ficha.showModal();
+  sonar("abrir");
   registrar({ t: "ver", id });
 }
 function pintarFicha() {
@@ -168,8 +172,8 @@ function pintarFicha() {
   $("#ficha-agregar").textContent = cantidad > 1 ? `Agregar ${cantidad} al pedido` : "Agregar al pedido";
   $("#ficha-solo").href = enlaceWa(mensaje([{ id: p.id, opcion: opcionElegida, cant: cantidad }]));
 }
-$("#ficha-menos").addEventListener("click", () => { cantidad = Math.max(1, cantidad - 1); pintarFicha(); });
-$("#ficha-mas").addEventListener("click", () => { cantidad = Math.min(99, cantidad + 1); pintarFicha(); });
+$("#ficha-menos").addEventListener("click", () => { cantidad = Math.max(1, cantidad - 1); pintarFicha(); sonar("quitar"); });
+$("#ficha-mas").addEventListener("click", () => { cantidad = Math.min(99, cantidad + 1); pintarFicha(); sonar("elegir"); });
 function faltaOpcion() {
   if (actual.opciones.length && !opcionElegida) {
     const fs = $("#ficha-opciones"); fs.classList.remove("falta"); void fs.offsetWidth; fs.classList.add("falta");
@@ -188,21 +192,25 @@ $("#ficha-agregar").addEventListener("click", () => {
 });
 $("#ficha-solo").addEventListener("click", (e) => {
   if (faltaOpcion()) { e.preventDefault(); return; }
+  sonar("enviar");
   registrar({ t: "pedido", total: precioDe(actual, opcionElegida) * cantidad, items: [{ id: actual.id, cant: cantidad }] });
 });
 
 /* ---------- abrir/cerrar diálogos ---------- */
 const hojaPedido = $("#pedido");
-const abrirPedido = () => hojaPedido.showModal();
+const abrirPedido = () => { hojaPedido.showModal(); sonar("abrir"); };
 bolsa.addEventListener("click", abrirPedido);
 barra.addEventListener("click", abrirPedido);
 $$("dialog").forEach((d) => {
   d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-cerrar]")) d.close(); });
+  d.addEventListener("cancel", () => sonar("cerrar"));
+  d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-cerrar]")) sonar("cerrar"); });
 });
 $("#pedido-enviar").addEventListener("click", () => {
+  sonar("enviar");
   registrar({ t: "pedido", total: totalPedido(), items: pedido.map((l) => ({ id: l.id, cant: l.cant })) });
 });
-$("#pedido-vaciar").addEventListener("click", () => { pedido = []; guardar(); pintarPedido(); });
+$("#pedido-vaciar").addEventListener("click", () => { pedido = []; guardar(); pintarPedido(); sonar("quitar"); });
 $$("[data-grupo]").forEach((a) => a.addEventListener("click", () => registrar({ t: "grupo" })));
 
 /* ---------- clics en tarjetas ---------- */
@@ -246,7 +254,7 @@ function filtrar() {
   $("#conteo").textContent = visibles === productos.length ? `${disp} disponibles de ${visibles}` : `${visibles} ${visibles === 1 ? "producto" : "productos"}${q ? ` para “${q}”` : ""}`;
 }
 $$(".pestana").forEach((b) => b.addEventListener("click", () => {
-  cat = b.dataset.cat;
+  cat = b.dataset.cat; sonar("elegir");
   $$(".pestana").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   filtrar();
 }));
@@ -297,10 +305,10 @@ function sacarCarta() {
 }
 $("#abrir-sorpresa").addEventListener("click", () => {
   mazo.replaceChildren(); recientes = [];
-  sorpresa.showModal(); sacarCarta();
+  sorpresa.showModal(); sacarCarta(); sonar("dado");
   registrar({ t: "ver", id: elegido.id });
 });
-$("#sorpresa-otro").addEventListener("click", () => { sacarCarta(); registrar({ t: "ver", id: elegido.id }); });
+$("#sorpresa-otro").addEventListener("click", () => { sacarCarta(); sonar("carta"); registrar({ t: "ver", id: elegido.id }); });
 $("#sorpresa-quiero").addEventListener("click", () => {
   const p = elegido;
   if (p.opciones.length) { sorpresa.close(); abrirFicha(p.id); return; }
@@ -408,7 +416,7 @@ if (abanicoEl) {
     setTimeout(() => { orden = [...orden.slice(1), orden[0]]; ubicar(); }, REDUCIR ? 0 : 280);
   }
   let encima = false;
-  abanicoEl.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") encima = true; });
+  abanicoEl.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { encima = true; sonar("carta"); } });
   abanicoEl.addEventListener("pointerleave", () => { encima = false; });
   window.iniciarAbanico = () => {
     clearInterval(relojAbanico);
@@ -440,6 +448,17 @@ if (params.has("opciones") || params.has("portada")) {
 } else {
   aplicarEstilo(portadaEl.dataset.hero);
 }
+
+/* ---------- botón de sonido ---------- */
+const botonSonido = $("#sonido");
+function pintarSonido() {
+  const on = sonidoActivo();
+  botonSonido.setAttribute("aria-pressed", String(on));
+  botonSonido.setAttribute("aria-label", on ? "Silenciar sonidos" : "Activar sonidos");
+  botonSonido.title = on ? "Silenciar sonidos" : "Activar sonidos";
+}
+botonSonido.addEventListener("click", () => { alternarSonido(); pintarSonido(); });
+pintarSonido();
 
 pintarPedido();
 filtrar();
