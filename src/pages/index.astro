@@ -22,7 +22,7 @@ const anillo = disponibles.filter((p) => p.foto && p.destacado).slice(0, 10);
 const abanico = destacados.slice(0, 7);
 const burbujas = disponibles.filter((p) => p.foto && p.ajuste !== "contener" && !["base-liquida", "corrector-ojeras", "lip-liner", "rubor-compacto", "kit-salicilico", "lapiz-cejas"].includes(p.id)).slice(0, 16)
   .map((p, i) => ({ ...p, x: [8, 62, 34, 86, 18, 74, 48, 92, 26, 56, 4, 80, 40, 68, 14, 96][i], t: 74 + ((i * 37) % 56), d: (i * 1.9) % 14, dur: 13 + ((i * 7) % 9) }));
-const paraMuro = disponibles.filter((p) => p.foto && !["base-liquida", "corrector-ojeras", "lip-liner", "rubor-compacto", "kit-salicilico", "lapiz-cejas"].includes(p.id));
+const paraMuro = disponibles.filter((p) => p.foto && !["base-liquida", "corrector-ojeras", "lip-liner", "rubor-compacto", "kit-salicilico", "lapiz-cejas"].includes(p.id)).slice(0, 48);
 const columnas = [0, 1, 2, 3].map((c) => paraMuro.filter((_, i) => i % 4 === c));
 const conteo = Object.fromEntries(CATEGORIAS.map((c) => [c, lista.filter((p) => p.categoria === c).length]));
 const desde = (p) => {
@@ -32,7 +32,7 @@ const desde = (p) => {
 const variosPrecios = (p) => new Set(p.opciones.map((o) => o.precio).filter(Boolean)).size > 1;
 const fotoCat = { Labios: "gloss-caritas", Rostro: "lapiz-ojos", Cuerpo: "helado-corporal", Cabello: "gorro-satin", Espejos: "espejo-rosado", Kits: "exfoliante-azucar" };
 const categoriasVisuales = CATEGORIAS.filter((c) => conteo[c]).map((c) => ({ c, n: conteo[c], foto: lista.find((p) => p.id === fotoCat[c])?.foto || "" }));
-const antojitos = disponibles.filter((p) => p.opciones.length === 0 && p.precio <= 5000).sort((a, b) => a.precio - b.precio);
+const antojitos = disponibles.filter((p) => p.opciones.length === 0 && p.precio <= 5000).sort((a, b) => a.precio - b.precio).slice(0, 16);
 const cinta = ["Gloss mágicos", "Cremas Vive Beauty", "Espejitos de bolso", "Skincare", "Pedidos por WhatsApp", "Envío coordinado"];
 const destellos = [[4, 9, 30], [46, 4, 22], [93, 12, 26], [52, 90, 24], [2, 62, 20], [96, 58, 34], [40, 47, 16], [72, 3, 18], [24, 92, 22], [86, 86, 20]];
 const datos = JSON.stringify({ tienda: { whatsapp: tienda.whatsapp, grupo: tienda.grupoMayoristas }, productos: lista });
@@ -278,9 +278,10 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
             </div>
           </div>
 
+          <div class="tipos" id="tipos" role="group" aria-label="Tipo de producto" hidden></div>
           <ul class="rejilla" id="rejilla">
             {lista.map((p, i) => (
-              <li class="tarjeta" data-id={p.id} data-cat={p.categoria} data-precio={p.precio ?? ""} data-nombre={p.nombre} data-agotado={p.agotado ? "1" : ""}>
+              <li class="tarjeta" data-id={p.id} data-cat={p.categoria} data-precio={p.precio ?? ""} data-nombre={p.nombre} data-agotado={p.agotado ? "1" : ""} hidden={i >= 24}>
                 <button class="tarjeta__foto" type="button" data-ver={p.id} aria-label={`Ver ${p.nombre}`} style={`--g:${[-1.6, 1.2, -0.8, 1.8, -1.2, 0.9][i % 6]}deg`}>
                   {p.foto ? (
                     <img class={`foto foto--${p.ajuste}`} style={`--enfoque:${p.enfoque}`} src={p.foto} alt="" width="256" height="320" loading={i < 8 ? "eager" : "lazy"} decoding="async" />
@@ -310,6 +311,7 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
             ))}
           </ul>
 
+          <button class="boton boton--borde ver-mas" type="button" id="ver-mas" hidden>Ver más</button>
           <div class="vacio" id="vacio" hidden>
             <p class="vacio__t">No encontramos ese producto.</p>
             <p>Prueba con otra palabra o quita el filtro. Si no lo ves, pregúntanos: quizá lo tenemos.</p>
@@ -396,9 +398,16 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
           <p class="ficha__precio num" id="ficha-precio"></p>
           <p class="ficha__desc" id="ficha-desc"></p>
           <fieldset class="ficha__opciones" id="ficha-opciones" hidden>
-            <legend>Elige una opción</legend>
-            <div class="chips" id="ficha-chips"></div>
+            <legend>Elige una o varias <span id="ficha-cuantas"></span></legend>
+            <div class="buscador buscador--chico" id="ficha-busca" hidden>
+              <label class="sr" for="ficha-q">Buscar entre las opciones</label>
+              <Icono nombre="lupa" />
+              <input id="ficha-q" type="search" placeholder="Buscar tono o aroma" autocomplete="off" />
+            </div>
+            <ul class="opciones" id="ficha-lista"></ul>
+            <p class="ficha__nada" id="ficha-nada" role="status" hidden>Ninguna opción coincide.</p>
           </fieldset>
+          <p class="ficha__quedan" id="ficha-quedan" role="status" hidden></p>
           <div class="ficha__acciones">
             <div class="contador" aria-label="Cantidad">
               <button type="button" id="ficha-menos" aria-label="Quitar uno"><Icono nombre="menos" /></button>

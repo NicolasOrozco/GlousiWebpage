@@ -185,7 +185,8 @@ html:has(.panel)::-webkit-scrollbar-thumb, .panel ::-webkit-scrollbar-thumb { ba
 
 /* ---------- dos partes ---------- */
 .partes { display: flex; gap: 2px; height: 28px; }
-.parte { border-radius: 4px; font-weight: 800; font-size: 0.9rem; line-height: 28px; white-space: nowrap; min-width: 3px; text-indent: 10px; }
+.parte { border-radius: 4px; font-weight: 800; font-size: 0.9rem; line-height: 28px; white-space: nowrap; min-width: 3px; padding-left: 10px; }
+.parte--b { padding: 0; text-align: center; }
 .parte--a { background: var(--morado-hondo); color: #fff; }
 .parte--b { background: #ff4fa0; color: var(--tinta); }
 .leyenda { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; font-weight: 700; }
@@ -235,11 +236,14 @@ html:has(.panel)::-webkit-scrollbar-thumb, .panel ::-webkit-scrollbar-thumb { ba
 .tabla th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
 .tabla thead th:first-child { z-index: 2; }
 @media (max-width: 560px) {
-  .tabla th, .tabla td { padding: 10px 8px; }
+  .tabla th, .tabla td { padding: 10px 5px; }
+  .tabla thead th { font-size: 0.82rem; }
   .prod.prod { min-width: 136px; max-width: 136px; font-size: 0.9rem; }
   .tabla .prod img, .tabla .prod .sin-foto { display: none; }
 }
 .prod { display: flex; align-items: center; gap: 12px; white-space: normal; min-width: 190px; line-height: 1.3; }
+.prod a { text-decoration: none; }
+.prod a:hover, .prod a:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
 .prod small { display: block; color: var(--suave); font-weight: 600; }
 .ordena { display: none; align-items: center; gap: 10px; font-weight: 800; }
 .ordena .campo { padding: 0 14px; }
@@ -306,3 +310,66 @@ details[open] + .rapido { display: none; }
 .globo.ver { opacity: 1; }
 .globo b { font-size: 1rem; font-weight: 900; }
 .globo span { color: #eadcf8; font-weight: 600; }
+
+/* una sola tarjeta: ocupa todo el ancho */
+.una { margin-top: 16px; }
+.una .tarj { margin-top: 0; }
+
+/* ---------- inventario ---------- */
+.estado--agotado { background: #fde3e8; color: #a10d2c; }
+.estado--pocas { background: #fff0c2; color: #6b4300; }
+.guardado { position: sticky; top: 8px; z-index: 5; width: fit-content; min-height: 34px; padding: 4px 14px; margin-left: -14px; border-radius: 18px; background: #fff; color: var(--suave); font-weight: 700; font-size: 0.93rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.guardado--fallo { color: var(--cereza); font-weight: 800; margin-left: 0; padding: 8px 8px 8px 18px; box-shadow: inset 0 0 0 2px var(--cereza), 0 12px 24px -14px rgba(43, 10, 61, 0.5); }
+.inv, .inv__ops { list-style: none; margin: 0; padding: 0; }
+.inv > li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; padding: 12px 0; border-top: 1px solid var(--raya); }
+.inv > li:first-child { border-top: 0; }
+.inv__txt { font-weight: 800; line-height: 1.3; }
+.inv__txt a { text-decoration: none; }
+.inv__txt a:hover, .inv__txt a:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
+.inv__txt small { display: block; color: var(--suave); font-weight: 600; font-size: 0.88rem; }
+.inv__txt .inv__ojo { color: #a10d2c; margin-top: 4px; }
+.inv__txt .estado { display: inline-block; margin-top: 6px; }
+.inv__ops { grid-column: 2 / -1; }
+.inv__ops li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; font-weight: 700; }
+.unidades { display: flex; align-items: center; background: var(--lila); border-radius: 99px; box-shadow: inset 0 0 0 2px var(--borde); flex: none; }
+.unidades button { width: 46px; height: 46px; border: 0; border-radius: 99px; background: none; font-size: 1.35rem; font-weight: 800; line-height: 1; }
+.unidades button:hover:not(:disabled) { background: var(--lila-2); }
+.unidades button:disabled { color: var(--borde); opacity: 0.55; }
+.unidades input { width: 52px; height: 46px; border: 0; background: none; text-align: center; font-weight: 900; font-size: 1.05rem; padding: 0; }
+.unidades input::placeholder { color: var(--suave); }
+.unidades--pocas { background: #fff0c2; }
+.unidades--cero { background: #fde3e8; }
+@media (max-width: 560px) {
+  .inv > li:not(.inv__varias) > .unidades { grid-column: 2 / -1; justify-self: start; }
+  .inv__txt { grid-column: 2 / -1; }
+}
+.inv__txt .estado { margin-right: 6px; }
+.inv__abrir { white-space: nowrap; }
+.inv__igual form { display: flex; align-items: center; gap: 8px; width: 100%; padding-bottom: 8px; }
+.inv__igual span { flex: 1; line-height: 1.25; color: var(--suave); }
+.inv__igual .campo { width: 76px; text-align: center; padding: 0 8px; }
+.inv__buscar { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
+.inv__buscar .campo { flex: 1 1 170px; max-width: 240px; padding: 0 14px 0 18px; }
+.inv__buscar .campo--busca { flex: 1 1 260px; max-width: 420px; margin: 0; }
+#inv-mas, .tabla-mas { margin-top: 16px; }
+.pegar { border-radius: 18px; background: var(--lila); padding: 0 18px; }
+.pegar[open] { padding-bottom: 18px; }
+.pegar summary { min-height: 48px; display: flex; align-items: center; gap: 10px; font-weight: 800; cursor: pointer; list-style: none; }
+.pegar summary::-webkit-details-marker { display: none; }
+.pegar summary::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.4px 2.4px 0; transform: rotate(-45deg); transition: transform 0.2s; }
+.pegar[open] summary::before { transform: rotate(45deg); }
+.pegar .ayuda { margin: 0 0 12px; }
+.pegar__area { display: block; width: 100%; padding: 12px 16px; border-radius: 16px; background: #fff; font-family: inherit; line-height: 1.5; resize: vertical; }
+.pegar__modo { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 10px 0 14px; }
+.pegar__modo label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 800; cursor: pointer; }
+.pegar__modo input { width: 20px; height: 20px; accent-color: var(--morado-hondo); }
+.pegar__modo small { display: block; color: var(--suave); font-weight: 600; font-size: 0.88rem; }
+.pegar__raras { margin-bottom: 14px; color: #a10d2c; font-size: 0.93rem; overflow-wrap: anywhere; }
+.pegar__raras ul { margin: 4px 0 0; padding-left: 20px; font-weight: 600; }
+.pegar .pbtn:disabled { cursor: not-allowed; }
+@media (max-width: 560px) {
+  .inv__buscar .campo { flex: 1 1 100%; max-width: none; }
+  .inv__buscar .campo--busca { flex-basis: 100%; max-width: none; }
+  .inv__abrir { grid-column: 2 / -1; justify-self: start; }
+  .inv__ops { grid-column: 1 / -1; }
+}

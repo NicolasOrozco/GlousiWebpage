@@ -6,6 +6,7 @@ const ORIGENES = new Set(["instagram", "whatsapp", "tiktok", "facebook", "google
 const EQUIPOS = new Set(["movil", "computador"]);
 // topes para que nadie pueda inflar el resumen con claves inventadas
 const MAX_CLAVES = 400;
+const MAX_REFERENCIAS = 4000; // productos y opciones
 const MAX_PEDIDOS = 600;
 
 const limpio = (s) => String(s || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80);
@@ -22,9 +23,9 @@ const codigo = (c) => (/^[A-HJ-NP-Z2-9]{5}$/.test(c || "") ? c : Array.from(cryp
 // hora de Colombia (UTC-5)
 const ahoraBogota = () => new Date(Date.now() - 5 * 3600 * 1000);
 
-function sube(obj, clave, n = 1) {
+function sube(obj, clave, n = 1, max = MAX_CLAVES) {
   if (!Object.hasOwn(obj, clave)) {
-    if (Object.keys(obj).length >= MAX_CLAVES) return;
+    if (Object.keys(obj).length >= max) return;
     obj[clave] = 0;
   }
   obj[clave] += n;
@@ -47,17 +48,17 @@ export function sumar(r, ev, fecha) {
     r.sesiones++; d.sesiones = (d.sesiones || 0) + 1;
     sube(r.origenes, ev.origen); sube(r.equipos, ev.equipo); sube(r.mapa_visitas, franja);
   }
-  if (ev.t === "ver" && ev.id) { sube(r.vistas, ev.id); r.vistas_total++; d.visitas++; }
-  if (ev.t === "agregar" && ev.id) sube(r.agregados, ev.id, ev.cant);
-  if (ev.t === "avisame" && ev.id) sube(r.avisos, ev.id);
+  if (ev.t === "ver" && ev.id) { sube(r.vistas, ev.id, 1, MAX_REFERENCIAS); r.vistas_total++; d.visitas++; }
+  if (ev.t === "agregar" && ev.id) sube(r.agregados, ev.id, ev.cant, MAX_REFERENCIAS);
+  if (ev.t === "avisame" && ev.id) sube(r.avisos, ev.id, 1, MAX_REFERENCIAS);
   if (ev.t === "buscar" && ev.q) sube(ev.n === 0 ? r.busquedas_vacias : r.busquedas, ev.q);
   if (ev.t === "pedido") {
     r.pedidos++; r.valor += ev.total; d.pedidos++; d.valor += ev.total;
     sube(r.mapa_pedidos, franja);
     for (const it of ev.items) {
-      sube(r.pedidos_por_producto, it.id, it.cant);
-      sube(r.valor_por_producto, it.id, it.sub);
-      if (it.op) sube(r.opciones, `${it.id}|${it.op}`, it.cant);
+      sube(r.pedidos_por_producto, it.id, it.cant, MAX_REFERENCIAS);
+      sube(r.valor_por_producto, it.id, it.sub, MAX_REFERENCIAS);
+      if (it.op) sube(r.opciones, `${it.id}|${it.op}`, it.cant, MAX_REFERENCIAS);
     }
     r.lista.push({ c: ev.c, f: fecha.toISOString().slice(0, 16), total: ev.total, items: ev.items.map(({ id, cant, op }) => (op ? { id, cant, op } : { id, cant })) });
     // si se llena, sale el más antiguo que no sea una venta
@@ -84,7 +85,7 @@ export default async (req) => {
     q: busqueda(ev.q),
     n: Math.max(0, parseInt(ev.n, 10) || 0),
     items: Array.isArray(ev.items)
-      ? ev.items.slice(0, 60).map((i) => ({ id: limpio(i?.id), cant: entero(i?.cant, 99), op: texto(i?.op, 60), sub: dinero(i?.sub) })).filter((i) => i.id)
+      ? ev.items.slice(0, 300).map((i) => ({ id: limpio(i?.id), cant: entero(i?.cant, 99), op: texto(i?.op, 60), sub: dinero(i?.sub) })).filter((i) => i.id)
       : [],
   };
   const fecha = ahoraBogota();

@@ -1,5 +1,6 @@
 // Entrega el resumen mensual al panel. Protegido con la clave PANEL_CLAVE (variable de entorno en Netlify).
 import { getStore } from "@netlify/blobs";
+import { leerInventario } from "../../src/lib/inventario-servidor.js";
 import { diasConVentas, resumenVentas, sumarConteos } from "../../src/lib/ventas.js";
 
 export default async (req) => {
@@ -27,7 +28,8 @@ export default async (req) => {
   const hoy = new Date(Date.now() - 5 * 3600e3);
   const ultimosDos = await Promise.all([0, -1].map((i) => leer(new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + i, 1)).toISOString().slice(0, 7))));
   const recientes = { avisos: sumarConteos(...ultimosDos.map((r) => r.avisos)), vistas: sumarConteos(...ultimosDos.map((r) => r.vistas)) };
-  return Response.json({ recientes, mes, meses, datos, anterior: { mes: previo, dias: diasConVentas(anterior.dias, anterior.lista) }, historia, pendientes }, { headers: { "cache-control": "no-store" } });
+  const inventario = await leerInventario().catch(() => null); // null = no se pudo leer
+  return Response.json({ inventario, recientes, mes, meses, datos, anterior: { mes: previo, dias: diasConVentas(anterior.dias, anterior.lista) }, historia, pendientes }, { headers: { "cache-control": "no-store" } });
 };
 
 export const config = { path: "/api/estadisticas" };

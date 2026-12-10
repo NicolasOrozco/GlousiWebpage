@@ -1,5 +1,6 @@
 /* Panel de la tienda. Todo texto entra con textContent: las búsquedas y opciones las escribe el público. */
-import { ejemplo, guardarEjemplo, pedidosEjemplo } from "./panel-ejemplo.js";
+import { ajustarEjemplo, ejemplo, guardarEjemplo, pedidosEjemplo } from "./panel-ejemplo.js";
+import { ajustar, claveDe, estadoDeProducto, POCAS } from "../lib/inventario.js";
 import { diasConVentas, resumenVentas, valorFinal } from "../lib/ventas.js";
 
 const { productos: CAT, categorias: CATEGORIAS } = JSON.parse(document.getElementById("datos").textContent);
@@ -230,25 +231,30 @@ function verDias(P) {
 function sinPedir() {
   const pp = R.datos.pedidos_por_producto || {};
   return Object.entries(R.datos.vistas || {})
-    .filter(([id, v]) => v >= 5 && CAT[id] && !CAT[id].a)
+    .filter(([id, v]) => v >= 5 && CAT[id] && !agotado(id))
     .map(([id, v]) => ({ id, v, p: pp[id] || 0 }))
     .filter((x) => x.p / x.v < 0.15)
     .sort((a, b) => a.p / a.v - b.p / b.v || b.v - a.v);
 }
+const verInv = (f) => () => { filtroInv = f; buscaInv = ""; catInv = ""; ordenInv = "cat"; hastaInv = PAGINA; destino = "#g-inventario"; };
+let hastaTabla = 40;
 let verTodas = false, destino = ""; // destino: la tarjeta a la que lleva un enlace de la lista
 function paraRevisar() {
   const d = R.datos, L = [];
   const ayer = new Date(Date.now() - 29 * 3600e3).toISOString().slice(0, 16); // hace un día, en hora de Colombia
   const viejos = [...(d.lista || []), ...R.pendientes].filter((p) => p.c && !p.e && p.f < ayer).length;
   if (viejos) L.push([`${plural(viejos, "pedido lleva", "pedidos llevan")} más de un día sin confirmar`, "Escríbeles o márcalos para que tus ventas queden al día.", "#pedidos", "Ver pedidos", verPorConfirmar]);
-  const aviso = orden(R.recientes?.avisos).find(([id]) => CAT[id]?.a);
-  if (aviso) L.push([`Vuelve a traer ${nombre(aviso[0])}`, `${plural(aviso[1], "persona pidió", "personas pidieron")} aviso para cuando llegue.`, "#catalogo", "Ver agotados", "#g-agotados"]);
+  const aviso = orden(R.recientes?.avisos).find(([id]) => agotado(id));
+  if (aviso) L.push([`Vuelve a traer ${nombre(aviso[0])}`, `${plural(aviso[1], "persona pidió", "personas pidieron")} aviso para cuando llegue.`, "#inventario", "Ver agotados", verInv("agotados")]);
+  const pocas = R.inventario ? Object.keys(CAT).filter(alguna("pocas")) : [];
+  if (pocas.length) L.splice(viejos ? 1 : 0, 0, [pocas.length === 1 ? `Se está acabando ${nombre(pocas[0])}` : `${num(pocas.length)} productos se están acabando`, pocas.length === 1 ? "Repón antes de que salga agotado." : `${pocas.slice(0, 2).map(nombre).join(", ")}${pocas.length > 2 ? " y más" : ""}.`, "#inventario", "Ver cuáles", verInv("pocas")]);
   const [vacia] = orden(d.busquedas_vacias);
   if (vacia) L.push([`Buscan “${vacia[0]}” y no aparece`, `${plural(vacia[1], "búsqueda", "búsquedas")} sin resultado este mes.`, "#visitas", "Ver búsquedas", "#g-vacias"]);
   const [frio] = sinPedir();
   if (frio) L.push([`Revisa ${nombre(frio.id)}`, `${plural(frio.v, "vista", "vistas")} y ${frio.p ? plural(frio.p, "unidad pedida", "unidades pedidas") : "ningún pedido"}. Mira su foto, precio o descripción.`, "#productos", "Ver productos", "#g-oportunidad"]);
   const sinF = Object.values(CAT).filter((p) => !p.f).length;
-  if (sinF) L.push([plural(sinF, "producto está sin foto", "productos están sin foto"), "No aparecen en la tienda hasta que tengan foto.", "#catalogo", "Ver cuáles", "#g-sin-foto"]);
+  if (sinF) L.push([plural(sinF, "producto está sin foto", "productos están sin foto"), "No aparecen en la tienda hasta que tengan foto.", "#inventario", "Ver cuáles", "#g-sin-foto"]);
+  if (R.inventario && !Object.keys(R.inventario).length) L.push(["Empieza tu inventario", "Escribe cuántas unidades tienes y se descuentan solas al vender.", "#inventario", "Contar", verInv("todos")]);
   const caja = h("div", { class: "tarj", id: "hacer" });
   const llenar = () => pintar(caja, cabeza("Para revisar"), L.length
     ? h("ul", "hacer", (verTodas ? L : L.slice(0, 3)).map(([t, s, url, acc, a]) => h("li", null, h("div", null, h("h3", null, t), h("p", null, s)),
@@ -292,19 +298,20 @@ function tablaProductos(filas) {
     selOrden.value = k;
     if (!ver.length) return caja.replaceChildren(nada("Ningún producto coincide."));
     const ordenar = (c) => { ordenTabla = [c, c === k ? -dir : c === "nombre" ? 1 : -1]; llenar(); caja.querySelector(`[data-col="${c}"]`).focus(); };
-    caja.replaceChildren(h("div", "tabla-caja", h("table", "tabla",
+    pintar(caja, h("div", "tabla-caja", h("table", "tabla",
       h("thead", null, h("tr", null, COLS.map(([c, t], i) =>
         h("th", { scope: "col", class: i > 0 && "der", "aria-sort": c === k && (dir > 0 ? "ascending" : "descending") },
           h("button", { type: "button", "data-col": c, onclick: () => ordenar(c) }, t, h("i", { "aria-hidden": "true" }, c === k ? (dir > 0 ? "↑" : "↓") : "↕")))))),
-      h("tbody", null, ver.map((f) => h("tr", null,
-        h("th", { scope: "row" }, h("span", "prod", foto(f.id), h("span", null, f.nombre, h("small", null, CAT[f.id].a ? `${f.cat} · Agotado` : f.cat)))),
-        [num(f.pedidos), num(f.vendidas), pesos(f.valor), num(f.vistas), num(f.agregados)].map((v) => h("td", "der num", v))))))));
+      h("tbody", null, ver.slice(0, hastaTabla).map((f) => h("tr", null,
+        h("th", { scope: "row" }, h("span", "prod", foto(f.id), h("span", null, h("a", { href: editar(f.id), title: "Editar producto" }, f.nombre), h("small", null, agotado(f.id) ? `${f.cat} · Agotado` : f.cat)))),
+        [num(f.pedidos), num(f.vendidas), pesos(f.valor), num(f.vistas), num(f.agregados)].map((v) => h("td", "der num", v))))))),
+    ver.length > hastaTabla && h("button", { type: "button", class: "pbtn tabla-mas", onclick: () => { const n = hastaTabla; hastaTabla += 40; llenar(); caja.querySelectorAll("tbody tr")[n].querySelector("a").focus(); } }, `Mostrar más (faltan ${num(ver.length - hastaTabla)})`));
   };
   const buscador = h("input", { type: "search", placeholder: "Buscar producto", "aria-label": "Buscar en la tabla", class: "campo", oninput: (e) => { buscaTabla = e.target.value; llenar(); } });
   buscador.value = buscaTabla;
   const selOrden = h("select", { class: "campo", onchange: (e) => { const c = e.target.value; ordenTabla = [c, c === "nombre" ? 1 : -1]; llenar(); } }, COLS.map(([c, t]) => h("option", { value: c }, t)));
   llenar();
-  pintar("#t-productos", cabeza("Todos los productos", "Pedidas y vendidas son unidades.", h("div", "acciones", buscador, h("label", "ordena", "Ordenar por", selOrden),
+  pintar("#t-productos", cabeza("Todos los productos", "Pedidas y vendidas son unidades. Toca un nombre para editarlo.", h("div", "acciones", buscador, h("label", "ordena", "Ordenar por", selOrden),
     botonCsv(() => [["Producto", "Categoría", "Vistas", "Agregados", "Unidades pedidas", "Unidades vendidas", "Valor pedido"], ...filas.map((f) => [f.nombre, f.cat, f.vistas, f.agregados, f.pedidos, f.vendidas, f.valor])], "productos"))), caja);
 }
 
@@ -369,7 +376,7 @@ const ESTADO = { pendiente: "Por confirmar", vendido: "Vendido", perdido: "No se
 const estadoDe = (p) => p.e || "pendiente";
 let filtro = "", hasta = 20, buscaPedido = "", todos = null; // todos: pedidos del último año, se piden al buscar
 const abiertos = new Set(), fallos = {}; // fallos: cambios que no se pudieron guardar
-let ultimo = null, marcadoEn = 0;
+let ultimo = null, marcadoEn = -Infinity;
 
 async function guardarEstado(p, estado, valor) {
   if (modoEjemplo) {
@@ -385,7 +392,8 @@ async function guardarEstado(p, estado, valor) {
   } catch { throw new Error("No hay conexión y el pedido no cambió. Revisa tu internet e intenta de nuevo."); }
   const j = await r.json().catch(() => null);
   if (!r.ok || !j?.pedido) throw Object.assign(new Error(j?.error || "No se pudo guardar. Intenta de nuevo."), { clave: r.status === 401 });
-  return j.pedido;
+  if (j.inventario) { R.inventario = j.inventario; for (const c of [...(lote?.cambios || []), ...porGuardar.values()]) ponerUnidades(c); }
+  return Object.assign(j.pedido, j.inventario === null && { sinDescontar: true });
 }
 /* todos los pedidos del último año; si falla, se puede volver a intentar */
 function pedirTodos() {
@@ -426,15 +434,17 @@ async function marcar(p, estado, valor, boton, deshacer = true) {
     return avisar(`${p.c} no se guardó`);
   }
   if (!R) return; // salió del panel mientras guardaba
+  const sinDescontar = nuevo.sinDescontar; delete nuevo.sinDescontar;
   reemplazar(p, nuevo, R === alEmpezar);
   abiertos.delete(p.c);
   const texto = { vendido: `${p.c} vendido por ${pesos(valorFinal(nuevo))}`, perdido: `${p.c} no se vendió`, pendiente: `${p.c} quedó por confirmar` }[estado];
   const volver = deshacer ? (e) => marcar(nuevo, antes.e, antes.v, e.currentTarget, false) : null;
   ultimo = volver && { texto, volver };
   ir(); await pintado;
+  const unidades = sinDescontar ? ". Las unidades no cambiaron: ajústalas en Inventario" : estado === "vendido" ? avisoDeUnidades(nuevo) : "";
   marcadoEn = performance.now();
   if (!$('[data-vista="pedidos"]').hidden) ($(`[data-c="${p.c}"] summary`) || $(`[data-filtro="${filtro}"]`))?.focus({ preventScroll: true });
-  avisar(texto, volver);
+  avisar(texto + unidades, volver);
 }
 /* el aviso espera mientras tenga encima el mouse o el foco */
 let tAviso, plazo = 0;
@@ -582,25 +592,268 @@ function verPedidos() {
     buscador, filtros, ultimo && h("p", "ultimo", h("span", null, `Último cambio: ${ultimo.texto}.`), h("button", { type: "button", class: "enlace", onclick: ultimo.volver }, "Deshacer")), cuenta, caja);
 }
 
-/* ---------- catálogo ---------- */
-function verCatalogo() {
-  const T = Object.entries(CAT), av = R.recientes?.avisos || {}, vistas = R.recientes?.vistas || {};
-  const editar = (id) => `/admin/#/collections/productos/entries/${encodeURIComponent(id)}`;
-  const grupo = (titulo, ayuda, lista, pie, id) => h("div", { class: "tarj", id }, cabeza(`${titulo} (${lista.length})`, ayuda), lista.length
-    ? h("ul", "lista-foto", lista.map(([id, p]) => h("li", null, foto(id), h("span", null, p.n, h("small", null, p.c, pie && ` · ${pie(id)}`)), h("a", { class: "enlace", href: editar(id), "aria-label": `Editar ${p.n}` }, "Editar"))))
-    : nada("Ninguno."));
-  const agotados = T.filter(([, p]) => p.a).sort((a, b) => (av[b[0]] || 0) - (av[a[0]] || 0) || (vistas[b[0]] || 0) - (vistas[a[0]] || 0));
+/* ---------- inventario ---------- */
+const editar = (id) => `/admin/#/collections/productos/entries/${encodeURIComponent(id)}`;
+const estadoInv = (id) => estadoDeProducto(id, CAT[id].o, R.inventario || {});
+const agotado = (id) => !!CAT[id] && (CAT[id].a || estadoInv(id).cero);
+/* Cada opción cuenta por separado: un tono agotado importa aunque queden otros. */
+const opsDe = (id) => (CAT[id].o.length ? CAT[id].o : [""]);
+const unidadesDe = (id, op) => R.inventario?.[claveDe(id, op)];
+const FILTROS_INV = { todos: "Todos", pocas: "Por acabarse", agotados: "Agotados", sin: "Sin contar" };
+const entra = {
+  todos: () => true,
+  pocas: (id, op) => !CAT[id].a && unidadesDe(id, op) > 0 && unidadesDe(id, op) <= POCAS,
+  agotados: (id, op) => CAT[id].a || unidadesDe(id, op) === 0,
+  sin: (id, op) => unidadesDe(id, op) === undefined,
+};
+const alguna = (f) => (id) => opsDe(id).some((o) => entra[f](id, o));
+const PAGINA = 30;
+let filtroInv = "todos", buscaInv = "", catInv = "", ordenInv = "cat", hastaInv = PAGINA, esperaInv = {};
+const abiertosInv = new Set();
+
+/* Los cambios se juntan medio segundo y viajan en un lote. Si falla, el lote se guarda igual y se reintenta:
+   el servidor reconoce su id, así que nunca suma dos veces. */
+const porGuardar = new Map();
+let lote = null, enviando = false, falloInv = "", tGuardar;
+const pendienteInv = () => !!lote || porGuardar.size > 0;
+const ponerUnidades = (c) => { const inv = { n: R.inventario }; ajustar(inv, c); };
+/* cambios: [{ id, k, n }] o [{ id, k, suma }] */
+function cambiarUnidades(cambios) {
+  for (const { id, ...c } of cambios) {
+    if (modoEjemplo) { ajustarEjemplo(c); continue; }
+    const previo = porGuardar.get(c.k);
+    porGuardar.set(c.k, c.suma === undefined || !previo ? c : previo.suma === undefined ? { k: c.k, n: Math.max(0, (previo.n || 0) + c.suma) } : { k: c.k, suma: previo.suma + c.suma });
+    ponerUnidades(c);
+  }
+  if (!modoEjemplo) { clearTimeout(tGuardar); tGuardar = setTimeout(enviarUnidades, 600); }
+  new Set(cambios.map((c) => c.id)).forEach(pintarFilaInv);
+  pintarCuentasInv();
+}
+function cambiarConDeshacer(cambios, texto) {
+  const antes = cambios.map(({ id, k }) => ({ id, k, n: R.inventario[k] ?? null }));
+  cambiarUnidades(cambios);
+  avisar(texto, () => { cambiarUnidades(antes); avisar("Volvieron las unidades de antes"); });
+}
+async function enviarUnidades() {
+  clearTimeout(tGuardar);
+  if (enviando || !pendienteInv()) return;
+  if (!lote) { lote = { lote: crypto.randomUUID(), cambios: [...porGuardar.values()].slice(0, 300) }; for (const c of lote.cambios) porGuardar.delete(c.k); }
+  enviando = true; falloInv = ""; pintarCuentasInv();
+  let r, j;
+  try {
+    r = await fetch("/api/inventario", { method: "POST", keepalive: true, headers: { "x-panel-clave": clave, "content-type": "application/json" }, body: JSON.stringify(lote) });
+    j = await r.json().catch(() => null);
+  } catch {}
+  enviando = false;
+  if (!R) return;
+  if (r?.status === 401) { olvidarClave(); reiniciar(); return mostrarAcceso("La clave cambió y las últimas unidades no se guardaron. Entra de nuevo."); }
+  if (r?.ok && j?.inventario) {
+    lote = null;
+    R.inventario = j.inventario;
+    for (const c of porGuardar.values()) ponerUnidades(c); // lo que escribió mientras se guardaba
+    $$("#g-inventario [data-id]").forEach((f) => pintarFilaInv(f.dataset.id));
+  } else falloInv = r ? j?.error || "No se pudo guardar." : "No hay conexión.";
+  pintarCuentasInv();
+  if (!falloInv && porGuardar.size) enviarUnidades();
+}
+addEventListener("beforeunload", (e) => { if (pendienteInv()) { enviarUnidades(); e.preventDefault(); } });
+
+function contadorInv(id, op) {
+  const k = claveDe(id, op), que = op ? `${CAT[id].n}, ${op}` : CAT[id].n;
+  const campo = h("input", { type: "text", inputmode: "numeric", class: "num", "data-k": k, placeholder: "—", autocomplete: "off", enterkeyhint: "next", "aria-label": `Unidades de ${que}` });
+  const menos = h("button", { type: "button", "aria-label": `Quitar una unidad de ${que}`, onclick: () => { if (R.inventario[k] > 0) cambiarUnidades([{ id, k, suma: -1 }]); } }, "−");
+  const mas = h("button", { type: "button", "aria-label": `Agregar una unidad de ${que}`, onclick: () => cambiarUnidades([{ id, k, suma: 1 }]) }, "+");
+  campo.addEventListener("input", () => { campo.value = campo.value.replace(/\D/g, "").slice(0, 4); });
+  campo.addEventListener("focus", () => campo.select());
+  campo.addEventListener("change", () => cambiarUnidades([{ id, k, n: campo.value === "" ? null : +campo.value }]));
+  campo.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); siguienteInv(campo); } });
+  return h("div", "unidades", menos, campo, mas);
+}
+/* Enter pasa a la siguiente casilla: abre el producto que esté cerrado y trae más si se acaba la lista */
+function siguienteInv(campo) {
+  const fila = campo.closest("[data-id]"), propias = [...fila.querySelectorAll("[data-k]")], otra = propias[propias.indexOf(campo) + 1];
+  if (otra) return otra.focus();
+  let sigue = fila.nextElementSibling;
+  if (!sigue && $("#inv-mas")) { const id = fila.dataset.id; campo.blur(); $("#inv-mas").click(); sigue = $(`#g-inventario [data-id="${id}"]`).nextElementSibling; }
+  if (!sigue) return campo.blur();
+  if (!sigue.querySelector("[data-k]")) { campo.blur(); abiertosInv.add(sigue.dataset.id); sigue = cambiarFila(sigue.dataset.id); }
+  sigue.querySelector("[data-k]").focus();
+}
+/* qué opciones de un producto pasan el filtro y la búsqueda */
+function opcionesQueEntran(id) {
+  const palabras = sinTildes(buscaInv).split(/\s+/).filter(Boolean), p = CAT[id];
+  return opsDe(id).filter((o) => { const t = sinTildes(`${p.n} ${p.c} ${o}`); return entra[filtroInv](id, o) && palabras.every((w) => t.includes(w)); });
+}
+function filaInv(id) {
+  const ops = CAT[id].o;
+  if (!ops.length) return h("li", { "data-id": id }, foto(id), h("div", "inv__txt"), contadorInv(id));
+  const entran = opcionesQueEntran(id), todas = abiertosInv.has(id), ver = todas ? ops : entran.length < ops.length ? entran : [];
+  const alternar = () => { if (todas) abiertosInv.delete(id); else abiertosInv.add(id); cambiarFila(id).querySelector(".inv__abrir").focus(); };
+  const igual = h("input", { type: "text", inputmode: "numeric", class: "campo num", maxlength: 4, autocomplete: "off", "aria-label": `Misma cantidad para todas las opciones de ${CAT[id].n}` });
+  return h("li", { "data-id": id, class: "inv__varias" }, foto(id), h("div", "inv__txt"),
+    h("button", { type: "button", class: "pbtn inv__abrir", "aria-expanded": String(ver.length > 0), onclick: alternar }, todas ? "Cerrar" : ver.length ? `Ver las ${ops.length}` : plural(ops.length, "opción", "opciones")),
+    ver.length > 0 && h("ul", "inv__ops",
+      todas && ops.length > 1 && h("li", "inv__igual", h("form", { onsubmit: (e) => {
+        e.preventDefault();
+        if (!/^\d{1,4}$/.test(igual.value.trim())) return igual.focus();
+        cambiarConDeshacer(ops.map((o) => ({ id, k: claveDe(id, o), n: +igual.value })), `${CAT[id].n}: ${plural(+igual.value, "unidad", "unidades")} en cada opción`);
+        igual.value = "";
+      } }, h("span", null, "La misma cantidad en todas"), igual, h("button", { type: "submit", class: "pbtn" }, "Poner"))),
+      ver.map((o) => h("li", null, h("span", null, o), contadorInv(id, o)))));
+}
+function cambiarFila(id) {
+  const nueva = filaInv(id);
+  $(`#g-inventario [data-id="${id}"]`).replaceWith(nueva);
+  pintarFilaInv(id);
+  return nueva;
+}
+/* actualiza los números y las etiquetas sin volver a crear la fila, para no perder el foco */
+function pintarFilaInv(id) {
+  const fila = $(`#g-inventario [data-id="${id}"]`);
+  if (!fila) return;
+  const p = CAT[id], e = estadoInv(id), espera = esperaInv[id], av = R.recientes?.avisos?.[id], cuantas = (f) => p.o.filter((o) => entra[f](id, o)).length;
+  for (const campo of fila.querySelectorAll("[data-k]")) {
+    const n = R.inventario[campo.dataset.k];
+    if (document.activeElement !== campo || campo.value === "" || n !== +campo.value) campo.value = n ?? "";
+    campo.previousElementSibling.disabled = !n;
+    campo.parentElement.classList.toggle("unidades--pocas", n > 0 && n <= POCAS);
+    campo.parentElement.classList.toggle("unidades--cero", n === 0);
+  }
+  const marcas = p.a ? [[p.p ? "Agotado a mano" : "Sin precio", "agotado"]] : e.cero ? [["Agotado", "agotado"]]
+    : p.o.length ? [cuantas("agotados") && [plural(cuantas("agotados"), "agotada", "agotadas"), "agotado"], cuantas("pocas") && [`${num(cuantas("pocas"))} por acabarse`, "pocas"]].filter(Boolean)
+      : e.pocas ? [["Por acabarse", "pocas"]] : [];
+  const notas = [p.o.length > 0 && (e.contadas > 0 ? plural(e.total, "unidad", "unidades") : "sin contar"), p.o.length > 0 && e.contadas > 0 && e.faltan > 0 && `faltan ${num(e.faltan)} por contar`, espera && `${num(espera)} en pedidos por confirmar`, av > 0 && agotado(id) && plural(av, "aviso", "avisos")].filter(Boolean);
+  pintar(fila.querySelector(".inv__txt"),
+    h("a", { href: editar(id), title: "Editar producto" }, p.n),
+    h("small", null, [p.c, ...notas].join(" · ")),
+    marcas.map(([t, c]) => h("span", `estado estado--${c}`, t)),
+    p.a && e.total > 0 && h("small", "inv__ojo", p.p ? "Tienes unidades, pero está marcado agotado. Toca el nombre y quítale la marca." : "Tienes unidades, pero sin precio no se puede pedir. Toca el nombre y pónselo."));
+}
+function enEspera() { // unidades que ya pidieron y falta confirmar
+  const r = {};
+  for (const p of [...(R.datos.lista || []), ...R.pendientes]) if (!p.e) for (const i of p.items) sumarEn(r, i.id, i.cant);
+  return r;
+}
+function pintarCuentasInv() {
+  if (!R?.inventario || $('[data-vista="inventario"]').hidden) return;
+  const ids = Object.keys(CAT), total = {}, enCat = {};
+  let unidades = 0, valor = 0, refs = 0;
+  for (const id of ids) {
+    const u = estadoInv(id).total; unidades += u; valor += u * (CAT[id].p || 0);
+    for (const o of opsDe(id)) { refs++; for (const f in entra) if (entra[f](id, o)) { sumarEn(total, f, 1); if (!catInv || CAT[id].c === catInv) sumarEn(enCat, f, 1); } }
+  }
+  const sin = total.sin || 0;
+  pintar("#kpis-inventario",
+    kpi("Unidades que tienes", num(unidades), h("p", "cambio", sin === refs ? "Aún no has contado" : `${pesos(valor)} a precio de venta${sin ? `. ${sin === 1 ? "Falta" : "Faltan"} ${plural(sin, "referencia", "referencias")} por contar` : ""}`)),
+    kpi("Por acabarse", num(total.pocas), h("p", "cambio", `Quedan ${POCAS} o menos`)),
+    kpi("Agotados", num(total.agotados), h("p", "cambio", "No se pueden pedir")));
+  for (const b of $$("[data-inv]")) b.querySelector("span").textContent = num(enCat[b.dataset.inv]);
+  const g = $("#guardado");
+  if (!g) return;
+  g.classList.toggle("guardado--fallo", !!falloInv);
+  pintar(g, falloInv ? [h("span", null, `${falloInv} Los cambios siguen aquí.`), h("button", { type: "button", class: "pbtn", onclick: enviarUnidades }, "Reintentar")]
+    : h("span", null, modoEjemplo ? "" : pendienteInv() ? "Guardando…" : g.dataset.uso ? "Todo guardado" : ""));
+  if (pendienteInv()) g.dataset.uso = "1";
+}
+/* ---------- varias a la vez, copiadas de Excel ---------- */
+const parecido = (s) => sinTildes(String(s || "")).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function leerPegado(texto) {
+  const donde = new Map(), listos = new Map(), raras = [];
+  for (const id of Object.keys(CAT)) for (const o of opsDe(id)) { const t = parecido(`${CAT[id].n} ${o}`); donde.set(t, donde.has(t) ? null : { id, op: o }); } // null = dos iguales, no se adivina
+  let col = null;
+  for (const linea of texto.split(/\r?\n/)) {
+    if (!linea.trim()) continue;
+    const c = linea.split(linea.includes("\t") ? "\t" : ";").map((x) => x.trim().replace(/^"(.*)"$/, "$1").replace(/""/g, '"').replace(/^'/, ""));
+    const titulos = c.map(parecido);
+    if (titulos.includes("producto") && titulos.includes("unidades")) { col = [titulos.indexOf("producto"), titulos.indexOf("opcion"), titulos.indexOf("unidades")]; continue; }
+    let [p, o, u] = (col || (c.length > 3 ? [0, 1, 3] : c.length === 3 ? [0, 1, 2] : [0, -1, 1])).map((i) => c[i] ?? "");
+    if (c.length === 1) { const m = linea.trim().match(/^(.+?)[\s,:]+(\d{1,4})$/); p = m?.[1] || linea; u = m?.[2] ?? "?"; }
+    if (u === "") continue; // sin número: esa no se toca
+    const hallado = donde.get(parecido(`${p} ${o}`));
+    if (!hallado || !/^\d{1,4}$/.test(u)) { raras.push({ linea: [p, o, u].filter(Boolean).join(" · "), porque: hallado ? "revisa la cantidad" : hallado === null ? "hay dos con ese nombre" : "no la encontramos" }); continue; }
+    const k = claveDe(hallado.id, hallado.op);
+    listos.set(k, { id: hallado.id, k, u: (listos.get(k)?.u || 0) + +u });
+  }
+  return { listos: [...listos.values()], raras };
+}
+function cajaPegar() {
+  const area = h("textarea", { class: "campo pegar__area", rows: 5, spellcheck: "false", "aria-label": "Filas copiadas de Excel", placeholder: "Gloss Intensamente 2 Trendy\tTristeza\t12" });
+  const res = h("div", { role: "status" }), boton = h("button", { type: "button", class: "pbtn pbtn--fuerte", disabled: true }, "Actualizar");
+  const modo = (v, t, s) => h("label", null, h("input", { type: "radio", name: "pegar", value: v, checked: v === "n" }), h("span", null, t, h("small", null, s)));
+  let leido = { listos: [], raras: [] };
+  const mirar = () => {
+    leido = leerPegado(area.value);
+    boton.disabled = !leido.listos.length;
+    boton.textContent = leido.listos.length ? `Actualizar ${plural(leido.listos.length, "referencia", "referencias")}` : "Actualizar";
+    pintar(res, leido.raras.length > 0 && h("div", "pegar__raras", h("b", null, `${plural(leido.raras.length, "fila no se va", "filas no se van")} a guardar:`),
+      h("ul", null, leido.raras.slice(0, 8).map((r) => h("li", null, `${r.linea} (${r.porque})`)), leido.raras.length > 8 && h("li", null, `y ${num(leido.raras.length - 8)} más`))));
+  };
+  area.addEventListener("input", mirar);
+  const caja = h("details", "pegar", h("summary", null, "Actualizar muchas a la vez"),
+    h("p", "ayuda", "Descarga la lista, escribe las unidades en Excel, copia las filas y pégalas aquí. También sirve escribir una por línea: producto, opción y cantidad."),
+    area, h("div", { class: "pegar__modo", role: "radiogroup", "aria-label": "Qué hacer con las cantidades" }, modo("n", "Es lo que tengo", "Reemplaza las unidades"), modo("suma", "Llegó mercancía", "Se suma a lo que hay")), res, boton);
+  boton.addEventListener("click", () => {
+    const m = caja.querySelector("input:checked").value, n = leido.listos.length;
+    cambiarConDeshacer(leido.listos.map(({ id, k, u }) => ({ id, k, [m]: u })), plural(n, "referencia actualizada", "referencias actualizadas"));
+    area.value = ""; mirar(); caja.open = false; caja.querySelector("summary").focus();
+  });
+  return caja;
+}
+function verInventario() {
+  const T = Object.entries(CAT);
+  const grupo = (titulo, ayuda, lista, id) => {
+    const caja = h("ul", "lista-foto"), fila = ([id, p]) => h("li", null, foto(id), h("span", null, p.n, h("small", null, p.c)), h("a", { class: "enlace", href: editar(id), "aria-label": `Editar ${p.n}` }, "Editar"));
+    caja.append(...lista.slice(0, 8).map(fila));
+    const mas = lista.length > 8 && h("button", { type: "button", class: "enlace", onclick: () => { caja.append(...lista.slice(8).map(fila)); mas.remove(); caja.children[8].querySelector("a").focus(); } }, `Ver ${num(lista.length - 8)} más`);
+    return h("div", { class: "tarj", id }, cabeza(`${titulo} (${lista.length})`, ayuda), caja, mas);
+  };
   const sinF = T.filter(([, p]) => !p.f), sinD = T.filter(([, p]) => !p.d);
-  $("#salud").replaceChildren(
-    h("div", "kpis kpis--tres",
-      kpi("Productos en la tienda", num(T.length), h("p", "cambio", `${num(T.length - agotados.length)} disponibles`)),
-      kpi("Agotados", num(agotados.length), h("p", "cambio", "No se pueden pedir")),
-      kpi("Con foto", `${num(T.length - sinF.length)} de ${num(T.length)}`, h("p", "cambio", sinF.length ? `Faltan ${num(sinF.length)}` : "Completo"))),
-    h("div", "dos",
-      grupo("Agotados", "Primero los que más piden de vuelta, este mes y el pasado.", agotados, (id) => (av[id] ? plural(av[id], "aviso", "avisos") : plural(vistas[id] || 0, "vista", "vistas")), "g-agotados"),
-      grupo("Sin foto", "No aparecen en la tienda. Toca Editar y sube la foto en vertical.", sinF, null, "g-sin-foto"),
-      sinD.length > 0 && grupo("Sin descripción", "Cuenta tamaño, aroma o para qué sirve.", sinD)),
-    h("p", "centro", h("a", { class: "pbtn pbtn--fuerte", href: "/admin/" }, "Editar productos")));
+  pintar("#salud", sinF.length + sinD.length > 0 && h("div", sinF.length && sinD.length ? "dos" : "una",
+    sinF.length > 0 && grupo("Sin foto", "No aparecen en la tienda. Toca Editar y sube la foto en vertical.", sinF, "g-sin-foto"),
+    sinD.length > 0 && grupo("Sin descripción", "Cuenta tamaño, aroma o para qué sirve.", sinD)));
+  if (!R.inventario) {
+    pintar("#kpis-inventario");
+    return pintar("#g-inventario", cabeza("No pudimos leer tu inventario", "Tus unidades están a salvo. Intenta de nuevo en un momento."), h("button", { type: "button", class: "pbtn", onclick: () => iniciar(R.mes) }, "Reintentar"));
+  }
+  esperaInv = enEspera();
+  const av = R.recientes?.avisos || {}, caja = h("div"), cuenta = h("p", { class: "ayuda", role: "status" });
+  const menor = (id) => Math.min(...opsDe(id).map((o) => unidadesDe(id, o) ?? 1e5));
+  const visibles = () => Object.keys(CAT).filter((id) => (!catInv || CAT[id].c === catInv) && opcionesQueEntran(id).length)
+    .sort((a, b) => (ordenInv === "menos" ? menor(a) - menor(b) : ordenInv === "cat" ? (filtroInv === "agotados" ? (av[b] || 0) - (av[a] || 0) : 0) || CATEGORIAS.indexOf(CAT[a].c) - CATEGORIAS.indexOf(CAT[b].c) : 0) || CAT[a].n.localeCompare(CAT[b].n, "es"));
+  const llenar = (hasta = PAGINA) => {
+    hastaInv = hasta;
+    const ids = visibles(), ver = ids.slice(0, hastaInv), faltan = ids.length - ver.length;
+    const vacio = buscaInv.trim() || catInv ? "Ningún producto coincide." : { pocas: "Nada por acabarse.", agotados: "Nada agotado.", sin: "Ya contaste todo." }[filtroInv];
+    caja.replaceChildren(...(ver.length ? [h("ul", "inv", ver.map(filaInv))] : [nada(vacio)]),
+      ...(faltan > 0 ? [h("button", { type: "button", id: "inv-mas", class: "pbtn", onclick: () => { llenar(hastaInv + PAGINA); caja.querySelectorAll(".inv > li")[hasta]?.querySelector("a").focus(); } }, `Mostrar ${num(Math.min(PAGINA, faltan))} más (faltan ${num(faltan)})`)] : []));
+    cuenta.textContent = buscaInv.trim() || catInv ? plural(ids.length, "producto", "productos") : filtroInv === "agotados" && ver.length && ordenInv === "cat" ? "Primero los que más piden de vuelta." : "";
+    ver.forEach(pintarFilaInv);
+  };
+  const buscador = h("input", { type: "search", class: "campo campo--busca", placeholder: "Buscar producto u opción", "aria-label": "Buscar en el inventario", autocomplete: "off", oninput: (e) => { buscaInv = e.target.value; llenar(); } });
+  buscador.value = buscaInv;
+  const elegir = (etiqueta, valor, opciones, alCambiar) => h("select", { class: "campo", "aria-label": etiqueta, onchange: (e) => { alCambiar(e.target.value); llenar(); } }, opciones.map(([v, t]) => h("option", { value: v, selected: v === valor }, t)));
+  pintar("#g-inventario", cabeza("Tus unidades", "Cada tono o aroma se cuenta por separado. Al marcar un pedido como vendido se descuentan solas, y en cero salen agotados en la tienda.",
+    botonCsv(() => [["Producto", "Opción", "Categoría", "Unidades", "Precio"], ...visibles().flatMap((id) => opcionesQueEntran(id).map((o) => [CAT[id].n, o, CAT[id].c, unidadesDe(id, o) ?? "", CAT[id].p || ""]))], filtroInv === "todos" ? "inventario" : { pocas: "por-acabarse", agotados: "agotados", sin: "sin-contar" }[filtroInv])),
+  cajaPegar(),
+  h("div", "inv__buscar", buscador,
+    elegir("Categoría", catInv, [["", "Todas las categorías"], ...CATEGORIAS.filter((c) => T.some(([, p]) => p.c === c)).map((c) => [c, c])], (v) => { catInv = v; pintarCuentasInv(); }),
+    elegir("Ordenar", ordenInv, [["cat", "Por categoría"], ["menos", "Menos unidades primero"], ["az", "Nombre A–Z"]], (v) => { ordenInv = v; })),
+  h("div", { class: "filtro", role: "group", "aria-label": "Filtrar inventario" }, Object.entries(FILTROS_INV).map(([k, t]) =>
+    h("button", { type: "button", "data-inv": k, "aria-pressed": String(k === filtroInv), onclick: () => {
+      filtroInv = k;
+      $$("[data-inv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.inv === k)));
+      llenar();
+    } }, t, h("span", "num")))),
+  h("div", { id: "guardado", class: "guardado", role: "status" }), cuenta, caja);
+  llenar(hastaInv); pintarCuentasInv();
+}
+/* después de vender: lo que quedó por acabarse */
+function avisoDeUnidades(p) {
+  if (!R.inventario) return "";
+  const bajas = p.items.filter((i) => R.inventario[claveDe(i.id, i.op)] <= POCAS);
+  if (!bajas.length) return "";
+  const i = bajas.sort((a, b) => R.inventario[claveDe(a.id, a.op)] - R.inventario[claveDe(b.id, b.op)])[0], n = R.inventario[claveDe(i.id, i.op)];
+  return `. ${n ? `${n === 1 ? "Queda" : "Quedan"} ${n} de` : "Se acabó"} ${nombre(i.id)}${i.op ? ` (${i.op})` : ""}`;
 }
 
 /* ---------- descargar para Excel ---------- */
@@ -616,13 +869,13 @@ function botonCsv(filas, archivo) {
 }
 
 /* ---------- navegación y carga ---------- */
-const VISTAS = { resumen: ["Resumen", verResumen], productos: ["Productos", verProductos], visitas: ["Visitas", verVisitas], pedidos: ["Pedidos", verPedidos], catalogo: ["Agotados y fotos", verCatalogo] };
+const VISTAS = { resumen: ["Resumen", verResumen], productos: ["Productos", verProductos], visitas: ["Visitas", verVisitas], pedidos: ["Pedidos", verPedidos], inventario: ["Inventario", verInventario] };
 function ir(porEnlace) {
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumen";
   $$("[data-vista]").forEach((s) => { s.hidden = s.dataset.vista !== v; });
   $$("[data-ir]").forEach((a) => (a.dataset.ir === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $("#titulo").textContent = VISTAS[v][0];
-  $("#caja-mes").hidden = v === "catalogo";
+  $("#caja-mes").hidden = v === "inventario";
   ocultarGlobo();
   VISTAS[v][1]();
   const faltan = (R.datos.lista || []).filter((p) => !p.e).length + R.pendientes.length, n = $("#n-pedidos");
@@ -667,6 +920,7 @@ async function iniciar(mes = "", desdeForm = false) {
     const r = await cargar(mes, control.signal);
     if (turno !== turnoCarga) return;
     R = r; R.datos ||= {}; R.pendientes ||= [];
+    if (R.inventario) for (const c of [...(lote?.cambios || []), ...porGuardar.values()]) ponerUnidades(c);
     todos = null;
     if (!modoEjemplo) try { localStorage.setItem(CLAVE, clave); } catch {}
     $("#fallo").hidden = true;
@@ -694,7 +948,7 @@ async function iniciar(mes = "", desdeForm = false) {
 }
 function olvidarClave() { clave = ""; try { localStorage.removeItem(CLAVE); } catch {} }
 function reiniciar() {
-  modoEjemplo = false; R = null; todos = null; ultimo = null; buscaPedido = ""; filtro = ""; abiertos.clear();
+  modoEjemplo = false; R = null; todos = null; ultimo = null; lote = null; falloInv = ""; porGuardar.clear(); buscaPedido = ""; filtro = ""; abiertos.clear();
   history.replaceState(null, "", location.pathname);
 }
 function salirDelPanel() { turnoCarga++; control?.abort(); olvidarClave(); reiniciar(); $("#clave").value = ""; mostrarAcceso(); }

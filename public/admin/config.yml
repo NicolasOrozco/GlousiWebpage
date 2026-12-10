@@ -6,14 +6,16 @@ backend:
 locale: es
 site_url: /
 display_url: /
-logo_url: /favicon.svg
+logo:
+  src: /admin/logo.svg
+  show_in_header: true
 media_folder: public/fotos
 public_folder: /fotos
 
 collections:
   - name: productos
     label: Productos
-    label_singular: Producto
+    label_singular: producto
     folder: src/content/productos
     extension: json
     format: json
@@ -21,66 +23,73 @@ collections:
     delete: true
     slug: "{{nombre}}"
     identifier_field: nombre
-    summary: "{{nombre}} · {{categoria}} · ${{precio}}"
-    sortable_fields: [nombre, categoria, precio, orden]
+    summary: "{{nombre}} · {{categoria}} · {{precio | ternary('$', '')}}{{precio | default('Sin precio')}}{{agotado | ternary(' · Agotado', '')}}"
+    sortable_fields: [orden, nombre, categoria, precio]
     view_filters:
       - { label: Agotados, field: agotado, pattern: true }
       - { label: Nuevos, field: nuevo, pattern: true }
+      - { label: En la portada, field: destacado, pattern: true }
     view_groups:
       - { label: Categoría, field: categoria }
     fields:
+      # lo de todos los días primero; lo que casi no cambia, al final
       - { label: Nombre, name: nombre, widget: string }
+      - { label: Foto, name: foto, widget: image, choose_url: false, required: true, hint: "Mejor vertical, de 800 × 1000 px o más. Sin foto no aparece en la tienda." }
+      - { label: Precio, name: precio, widget: number, value_type: int, min: 0, required: false, hint: "En pesos y sin puntos: 6000. Sin precio aparece como agotado." }
+      - { label: Agotado, name: agotado, widget: boolean, required: false, default: false, hint: "Sigue en la tienda, pero no se puede pedir. Si llevas inventario, se agota solo al llegar a cero." }
       - label: Categoría
         name: categoria
         widget: select
         options: [Labios, Rostro, Cuerpo, Cabello, Espejos, Kits]
-      - { label: "Precio al público (COP, sin puntos)", name: precio, widget: number, value_type: int, min: 0, required: false, hint: "Es el precio que ve el cliente. Ejemplo: 6000" }
-      - { label: "Precio mayorista (COP, solo referencia interna)", name: precioMayorista, widget: number, value_type: int, min: 0, required: false, hint: "No se muestra en la página. Sirve para tener todo en un solo lugar." }
-      - { label: Foto, name: foto, widget: image, required: true, hint: "Obligatoria. Foto vertical (4:5), idealmente de 800 × 1000 px o más." }
-      - label: Cómo mostrar la foto
+      - { label: Descripción, name: descripcion, widget: text, required: false, hint: "Una o dos frases: qué es y qué lo hace especial." }
+      - label: Opciones
+        label_singular: opción
+        name: opciones
+        widget: list
+        required: false
+        hint: "Tonos, aromas o colores para elegir."
+        summary: "{{fields.nombre}}"
+        fields:
+          - { label: Nombre, name: nombre, widget: string }
+          - { label: Precio, name: precio, widget: number, value_type: int, required: false, hint: "Solo si cuesta distinto." }
+      # al guardar, editor.js pasa estas líneas a Opciones y borra este campo
+      - { label: Agregar varias opciones, name: variasOpciones, widget: text, required: false, hint: "Una por línea. Al guardar pasan a Opciones. Si una cuesta distinto, pon el precio al final: Rojo cereza $7000" }
+      - { label: Nuevo, name: nuevo, widget: boolean, required: false, default: false, hint: "Le pone la etiqueta “Nuevo”." }
+      - { label: En la portada, name: destacado, widget: boolean, required: false, default: false, hint: "Sale en grande al abrir la tienda. Lo ideal son entre 5 y 10 productos." }
+      - { label: Lugar en el catálogo, name: orden, widget: number, value_type: int, required: false, default: 100, hint: "El 1 sale primero." }
+      - label: Tamaño de la foto
         name: ajuste
         widget: select
+        required: false
         default: cubrir
         options:
-          - { label: "Llenar el recuadro (fotos verticales)", value: cubrir }
-          - { label: "Mostrarla completa (fotos horizontales o con texto)", value: contener }
-      - label: Punto de enfoque de la foto
+          - { label: "Llenar el recuadro", value: cubrir }
+          - { label: "Mostrarla completa", value: contener }
+        hint: "Usa “Mostrarla completa” si la foto es horizontal o tiene texto."
+      - label: Parte de la foto que se ve
         name: enfoque
         widget: select
         default: "50% 50%"
         required: false
-        hint: "Qué parte de la foto se ve cuando se recorta."
         options:
           - { label: Izquierda, value: "15% 50%" }
           - { label: Centro, value: "50% 50%" }
           - { label: Derecha, value: "80% 50%" }
-      - { label: Descripción, name: descripcion, widget: text, required: false }
-      - label: Opciones (tonos, aromas, colores…)
-        name: opciones
-        widget: list
-        required: false
-        summary: "{{fields.nombre}}"
-        fields:
-          - { label: Nombre de la opción, name: nombre, widget: string }
-          - { label: "Precio propio (opcional, si cambia)", name: precio, widget: number, value_type: int, required: false }
-      - { label: Agotado, name: agotado, widget: boolean, default: false }
-      - { label: "Marcar como nuevo", name: nuevo, widget: boolean, default: false }
-      - { label: "Destacado en la portada", name: destacado, widget: boolean, default: false, hint: "Aparece en el carrusel grande de arriba. Lo ideal: entre 5 y 10 productos." }
-      - { label: "Orden en el catálogo (1 = primero)", name: orden, widget: number, value_type: int, default: 100 }
+      - { label: Precio mayorista, name: precioMayorista, widget: number, value_type: int, min: 0, required: false, hint: "Solo para ti: no se muestra en la tienda." }
 
   - name: tienda
     label: Datos de la tienda
     files:
       - name: tienda
-        label: Contacto y mayoristas
+        label: Contacto, mayoristas y portada
         file: src/data/tienda.json
         format: json
         fields:
           - { label: Nombre, name: nombre, widget: string }
-          - { label: "WhatsApp para pedidos (con 57, sin espacios)", name: whatsapp, widget: string, pattern: ['^57\d{10}$', "Debe empezar por 57 y tener 12 dígitos"] }
-          - { label: "WhatsApp como se muestra", name: whatsappVisible, widget: string }
+          - { label: WhatsApp para pedidos, name: whatsapp, widget: string, hint: "Con 57 y sin espacios: 573001234567", pattern: ['^57\d{10}$', "Debe empezar por 57 y tener 12 dígitos"] }
+          - { label: "WhatsApp como se muestra", name: whatsappVisible, widget: string, hint: "Con espacios, fácil de leer: 300 123 4567" }
           - { label: Enlace del grupo de mayoristas, name: grupoMayoristas, widget: string }
-          - { label: "Compra mínima de mayorista (unidades)", name: minimoMayorista, widget: number, value_type: int, min: 1 }
+          - { label: Compra mínima al por mayor, name: minimoMayorista, widget: number, value_type: int, min: 1, hint: "En unidades." }
           - { label: País o ciudad, name: ciudad, widget: string }
           - label: Estilo de la portada
             name: heroEstilo

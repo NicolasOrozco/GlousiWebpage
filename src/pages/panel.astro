@@ -20,7 +20,7 @@ const vistas = [
   { id: "pedidos", nombre: "Pedidos", icono: "bolsa" },
   { id: "productos", nombre: "Productos", icono: "productos" },
   { id: "visitas", nombre: "Visitas", icono: "visitas" },
-  { id: "catalogo", nombre: "Agotados", icono: "catalogo" },
+  { id: "inventario", nombre: "Inventario", icono: "catalogo" },
 ];
 ---
 <!doctype html>
@@ -117,7 +117,11 @@ const vistas = [
         </section>
 
         <section data-vista="pedidos" hidden><div class="tarj" id="l-pedidos"></div></section>
-        <section data-vista="catalogo" hidden><div id="salud"></div></section>
+        <section data-vista="inventario" hidden>
+          <div class="kpis kpis--tres" id="kpis-inventario"></div>
+          <div class="tarj" id="g-inventario"></div>
+          <div id="salud"></div>
+        </section>
       </main>
     </div>
 
