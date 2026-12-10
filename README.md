@@ -14,7 +14,9 @@ Stats calls (`/api/...`) only work on Netlify (or with `netlify dev`).
 - Products: `src/content/productos/*.json` (one file per product). Retail price `precio`; `precioMayorista` is stored for reference and is **never rendered**.
 - Store info (WhatsApp, wholesale group, minimum units): `src/data/tienda.json`. `minimoMayorista` is 12, confirmed by Glousi.
 - Photos: `public/fotos/` (currently cropped from WhatsApp screenshots, so low resolution; replace with originals).
-- Product editor: `/admin` (Decap CMS). Owner stats: `/panel`; `/panel?ejemplo` opens it with made-up data (works locally, no password).
+- Product editor: `/admin` (Decap CMS). Look, Spanish texts and preview live in `public/admin/` (`estilo.css`, `editor.js`, `vista.css`). Decap is pinned to 3.19.0 because the styles target its class names: review the editor when you upgrade it. Owner stats: `/panel`; `/panel?ejemplo` opens it with made-up data (works locally, no password).
+- Stock: counted per product (or per option) in `/panel#inventario` and kept in Netlify Blobs (`inventario`). Marking an order as sold subtracts its units, undoing returns them. The public `/api/existencias` only lists what is sold out or has 3 units or fewer. Rules live in `src/lib/inventario.js`. Many references can be updated at once by pasting rows from Excel.
+- Many options at once: in `/admin`, "Agregar varias opciones" takes one per line; `editor.js` moves them into `opciones` on save and never stores the helper field.
 - Stats functions: `netlify/functions/registrar.mjs` (counts events), `estadisticas.mjs` (serves the panel) and `pedido.mjs` (order search and sold / not sold).
 
 ## Deploy on Netlify (one time)

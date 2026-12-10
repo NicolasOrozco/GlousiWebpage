@@ -1,4 +1,5 @@
 /* Glousi: catálogo, pedido y envío por WhatsApp. */
+import { claveDe, estadoDeProducto } from "../lib/inventario.js";
 import { sonar, alternarSonido, sonidoActivo } from "./sonidos.js";
 const { tienda, productos } = JSON.parse(document.getElementById("datos").textContent);
 const porId = new Map(productos.map((p) => [p.id, p]));
@@ -56,13 +57,31 @@ pedido = pedido.filter((l) => porId.has(l.id) && !porId.get(l.id).agotado && l.c
 const precioDe = (p, opcion) => p.opciones.find((o) => o.nombre === opcion)?.precio ?? p.precio;
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(pedido)); } catch {} };
 
-function agregar(id, opcion = "", cant = 1) {
-  const l = pedido.find((x) => x.id === id && x.opcion === opcion);
-  if (l) l.cant = Math.min(99, l.cant + cant);
-  else pedido.push({ id, opcion, cant });
+/* unidades: solo llega lo agotado y lo que está por acabarse; lo demás no tiene límite */
+let quedan = {};
+const tope = (id, opcion = "") => quedan[claveDe(id, opcion)] ?? 99;
+const enPedido = (id, opcion = "") => pedido.find((x) => x.id === id && x.opcion === opcion)?.cant || 0;
+const soloQuedan = (n) => (n > 0 ? `${n === 1 ? "Solo queda" : "Solo quedan"} ${n}` : "Se acaba de agotar");
+
+// dice si se pudo agregar: cuando quedan pocas, no deja pedir más de las que hay
+function agregar(id, lineas = [["", 1]]) {
+  for (const [opcion, n] of lineas) {
+    const ya = enPedido(id, opcion), max = tope(id, opcion);
+    if (max < 99 && ya + n > max) { avisar((opcion ? `${opcion}: ` : "") + (ya ? `${soloQuedan(max)} y ya ${ya === 1 ? "está" : "están"} en tu pedido` : soloQuedan(max))); return false; }
+  }
+  for (const [opcion, n] of lineas) {
+    const l = pedido.find((x) => x.id === id && x.opcion === opcion);
+    if (l) l.cant = Math.min(99, l.cant + n);
+    else { // las opciones de un mismo producto quedan juntas
+      const ultima = pedido.findLastIndex((x) => x.id === id);
+      pedido.splice(ultima < 0 ? pedido.length : ultima + 1, 0, { id, opcion, cant: n });
+    }
+  }
+  const cant = Math.min(99, lineas.reduce((s, [, n]) => s + n, 0));
   guardar(); pintarPedido();
   sonar("agregar");
   registrar({ t: "agregar", id, cant, u: primera("agregar") });
+  return true;
 }
 function cambiar(i, delta) {
   sonar(delta < 0 ? "quitar" : "elegir");
@@ -89,11 +108,13 @@ function guardarCodigo(x) { codigo = x; try { localStorage.setItem(CLAVE_COD, JS
 
 function mensaje(lineas, cod) {
   let total = 0;
-  const filas = lineas.map((l) => {
-    const p = porId.get(l.id);
-    const sub = precioDe(p, l.opcion) * l.cant;
+  const grupos = new Map(); // varias opciones del mismo producto van bajo un solo nombre
+  for (const l of lineas) grupos.set(l.id, [...(grupos.get(l.id) || []), l]);
+  const filas = [...grupos].map(([id, ls]) => {
+    const p = porId.get(id), sub = ls.reduce((s, l) => s + precioDe(p, l.opcion) * l.cant, 0);
     total += sub;
-    return `• ${l.cant} × ${p.nombre}${l.opcion ? ` (${l.opcion})` : ""}: ${pesos(sub)}`;
+    if (ls.length === 1) return `• ${ls[0].cant} × ${p.nombre}${ls[0].opcion ? ` (${ls[0].opcion})` : ""}: ${pesos(sub)}`;
+    return `• ${ls.reduce((s, l) => s + l.cant, 0)} × ${p.nombre}: ${pesos(sub)}\n${ls.map((l) => `   ${l.cant} ${l.opcion}`).join("\n")}`;
   });
   return `¡Hola Glousi! Quiero hacer este pedido:\n\n${filas.join("\n")}\n\nTotal: ${pesos(total)} (sin envío)\nCódigo: ${cod}\n\n¿Me confirman disponibilidad y envío?`;
 }
@@ -117,16 +138,16 @@ function pintarPedido() {
 
   const lista = $("#pedido-lista");
   lista.replaceChildren(...pedido.map((l, i) => {
-    const p = porId.get(l.id);
+    const p = porId.get(l.id), max = tope(l.id, l.opcion), lleno = l.cant >= max;
     const li = document.createElement("li");
     li.className = "linea";
     li.innerHTML = `
       ${p.foto ? `<img src="${p.foto}" alt="" width="64" height="80">` : `<span class="mini">${(p.nombre.match(/\d+/) || ["K"])[0]}</span>`}
-      <div><p class="linea__nombre"></p>${l.opcion ? `<p class="linea__opc"></p>` : ""}<span class="linea__precio num">${pesos(precioDe(p, l.opcion) * l.cant)}</span></div>
+      <div><p class="linea__nombre"></p>${l.opcion ? `<p class="linea__opc"></p>` : ""}<span class="linea__precio num">${pesos(precioDe(p, l.opcion) * l.cant)}</span>${lleno && max < 99 ? `<p class="linea__quedan">${soloQuedan(max)}</p>` : ""}</div>
       <div class="contador">
         <button type="button" data-d="-1" aria-label="Quitar uno">${icono(l.cant === 1 ? "basura" : "menos")}</button>
         <output class="num">${l.cant}</output>
-        <button type="button" data-d="1" aria-label="Agregar uno">${icono("mas")}</button>
+        <button type="button" data-d="1" aria-label="Agregar uno"${lleno ? " disabled" : ""}>${icono("mas")}</button>
       </div>`;
     $(".linea__nombre", li).textContent = p.nombre;
     if (l.opcion) $(".linea__opc", li).textContent = l.opcion;
@@ -141,9 +162,9 @@ function icono(n) {
 
 /* ---------- avisos ---------- */
 let tAviso;
-function avisar(t) {
+function avisar(t, dura = 2200) {
   const a = $("#aviso"); a.textContent = t; a.classList.add("ver");
-  clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("ver"), 2200);
+  clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("ver"), dura);
 }
 
 /* ---------- calcomanía que vuela ---------- */
@@ -171,10 +192,15 @@ function pegar() { bolsa.classList.remove("pega"); void bolsa.offsetWidth; bolsa
 
 /* ---------- ficha de producto ---------- */
 const ficha = $("#ficha");
-let actual = null, opcionElegida = "", cantidad = 1, codigoSolo = "";
+let actual = null, cantidad = 1, codigoSolo = "", buscaOpcion = "";
+let elegidas = new Map(); // opción → unidades; se pueden elegir varias a la vez
+const hayOpciones = () => actual.opciones.length > 0;
+const lineasFicha = () => (hayOpciones() ? [...elegidas] : [["", cantidad]]);
+// cuántas más se pueden pedir de una opción
+const libres = (op = "") => Math.min(99, tope(actual.id, op)) - enPedido(actual.id, op);
 function abrirFicha(id) {
   const p = porId.get(id); if (!p) return;
-  actual = p; opcionElegida = ""; cantidad = 1;
+  actual = p; elegidas = new Map(); cantidad = 1; buscaOpcion = "";
   $("#ficha-foto").innerHTML = p.foto
     ? `<img src="${p.foto}" alt="" class="${p.ajuste === "contener" ? "foto--contener" : ""}" style="--enfoque:${p.enfoque}" width="256" height="320">`
     : `<span class="sinfoto"><span class="sinfoto__n">${(p.nombre.match(/(\d+) productos/) || [, "Kit"])[1]}</span><span class="sinfoto__t">productos<br>en un kit</span></span>`;
@@ -183,65 +209,98 @@ function abrirFicha(id) {
   $("#ficha-nombre").textContent = p.nombre;
   $("#ficha-desc").textContent = p.descripcion;
   const fs = $("#ficha-opciones"); fs.classList.remove("falta");
-  fs.hidden = p.opciones.length === 0 || p.agotado;
-  $("#ficha-chips").replaceChildren(...p.opciones.map((o) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", "false");
-    b.textContent = o.nombre;
-    if (o.precio && new Set(p.opciones.map((x) => x.precio)).size > 1) {
-      const s = document.createElement("small"); s.textContent = pesos(o.precio); b.append(s);
-    }
-    b.addEventListener("click", () => {
-      opcionElegida = o.nombre; fs.classList.remove("falta"); sonar("elegir");
-      $$(".chip", fs).forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
-      pintarFicha();
-    });
-    return b;
-  }));
+  fs.hidden = !hayOpciones() || p.agotado;
+  $("#ficha-cuantas").textContent = `(${p.opciones.length})`;
+  $("#ficha-busca").hidden = p.opciones.length < 9;
+  $("#ficha-q").value = "";
+  pintarOpciones();
   $(".ficha__acciones").hidden = p.agotado;
+  $(".ficha__acciones").classList.toggle("ficha__acciones--fija", hayOpciones());
+  $(".ficha__acciones .contador").hidden = hayOpciones();
   $("#ficha-solo").hidden = p.agotado;
   $("#ficha-aviso").hidden = !p.agotado;
   $("#ficha-avisame").href = enlaceWa(`¡Hola Glousi! ¿Me avisan cuando vuelva ${p.nombre}?`);
   pintarFicha();
   ficha.showModal();
+  $(".ficha__caja").scrollTop = 0;
   sonar("abrir");
   registrar({ t: "ver", id, u: primera("ver") });
 }
+/* una fila por opción; primero la que venía buscando, y las agotadas al final */
+function pintarOpciones() {
+  const p = actual, distintos = new Set(p.opciones.map((x) => x.precio ?? p.precio)).size > 1;
+  const buscadas = sinTildes(q).split(/\s+/).filter((w) => w && !sinTildes(`${p.nombre} ${p.categoria} ${p.descripcion}`).includes(w));
+  const lugar = (o) => (tope(p.id, o.nombre) === 0 ? 2 : buscadas.length && buscadas.every((w) => sinTildes(o.nombre).includes(w)) ? 0 : 1);
+  const filtro = sinTildes(buscaOpcion).split(/\s+/).filter(Boolean);
+  const ver = p.opciones.filter((o) => filtro.every((w) => sinTildes(o.nombre).includes(w))).sort((a, b) => lugar(a) - lugar(b));
+  $("#ficha-nada").hidden = ver.length > 0;
+  $("#ficha-lista").replaceChildren(...ver.map((o) => {
+    const li = document.createElement("li"), max = tope(p.id, o.nombre), ya = enPedido(p.id, o.nombre);
+    li.className = "opcion"; li.classList.toggle("opcion--buscada", lugar(o) === 0);
+    li.innerHTML = `<div><span class="opcion__n"></span><small></small></div>`;
+    $(".opcion__n", li).textContent = o.nombre;
+    $("small", li).textContent = max === 0 ? "Agotada" : [distintos && pesos(o.precio ?? p.precio), max < 99 && soloQuedan(max), ya && `${ya} en tu pedido`].filter(Boolean).join(" · ");
+    if (max === 0) { li.classList.add("opcion--agotada"); return li; }
+    const c = document.createElement("div"); c.className = "contador";
+    c.innerHTML = `<button type="button" data-d="-1">${icono("menos")}</button><output class="num"></output><button type="button" data-d="1">${icono("mas")}</button>`;
+    const [menos, mas] = $$("button", c);
+    menos.setAttribute("aria-label", `Quitar ${o.nombre}`); mas.setAttribute("aria-label", `Agregar ${o.nombre}`);
+    const pintarN = () => {
+      const n = elegidas.get(o.nombre) || 0;
+      $("output", c).textContent = n || ""; c.classList.toggle("contador--cero", !n); li.classList.toggle("opcion--elegida", n > 0);
+      menos.disabled = !n; mas.disabled = n >= libres(o.nombre);
+    };
+    const mover = (d) => {
+      const n = Math.max(0, Math.min(libres(o.nombre), (elegidas.get(o.nombre) || 0) + d));
+      if (n) elegidas.set(o.nombre, n); else elegidas.delete(o.nombre);
+      $("#ficha-opciones").classList.remove("falta"); sonar(d > 0 ? "elegir" : "quitar");
+      pintarN(); pintarFicha();
+      if (!n && d < 0) mas.focus();
+    };
+    menos.addEventListener("click", () => mover(-1)); mas.addEventListener("click", () => mover(1));
+    pintarN(); li.append(c);
+    return li;
+  }));
+}
+$("#ficha-q").addEventListener("input", (e) => { buscaOpcion = e.target.value; pintarOpciones(); });
 function pintarFicha() {
-  const p = actual;
-  const precio = p.agotado ? null : precioDe(p, opcionElegida);
-  const el = $("#ficha-precio");
+  const p = actual, lineas = lineasFicha(), n = lineas.reduce((s, [, c]) => s + c, 0), total = lineas.reduce((s, [op, c]) => s + precioDe(p, op) * c, 0);
+  const max = tope(p.id), ya = enPedido(p.id), nota = $("#ficha-quedan");
+  nota.hidden = p.agotado || hayOpciones() || max === 99;
+  nota.textContent = soloQuedan(max) + (ya ? `. Ya ${ya === 1 ? "tienes 1" : `tienes ${ya}`} en tu pedido` : "");
+  $("#ficha-mas").disabled = cantidad >= libres();
+  $("#ficha-agregar").disabled = !hayOpciones() && libres() < 1;
+  const el = $("#ficha-precio"), precios = p.opciones.map((o) => o.precio ?? p.precio);
   el.classList.toggle("agotado", p.agotado);
-  const varios = new Set(p.opciones.map((o) => o.precio).filter(Boolean)).size > 1;
-  el.textContent = p.agotado ? "Agotado" : (varios && !opcionElegida ? "desde " + pesos(Math.min(...p.opciones.map((o) => o.precio || p.precio))) : pesos(precio * cantidad));
+  el.textContent = p.agotado ? "Agotado" : hayOpciones() ? (new Set(precios).size > 1 ? "desde " : "") + pesos(Math.min(...precios)) : pesos(total);
   $("#ficha-cant").textContent = cantidad;
-  $("#ficha-agregar").textContent = cantidad > 1 ? `Agregar ${cantidad} al pedido` : "Agregar al pedido";
+  $("#ficha-agregar").textContent = hayOpciones() && n ? `Agregar ${n} · ${pesos(total)}` : n > 1 ? `Agregar ${n} al pedido` : "Agregar al pedido";
   codigoSolo = nuevoCodigo();
-  $("#ficha-solo").href = enlaceWa(mensaje([{ id: p.id, opcion: opcionElegida, cant: cantidad }], codigoSolo));
+  $("#ficha-solo").href = n ? enlaceWa(mensaje(lineas.map(([opcion, cant]) => ({ id: p.id, opcion, cant })), codigoSolo)) : "#";
 }
 $("#ficha-avisame").addEventListener("click", () => registrar({ t: "avisame", id: actual.id }));
 $("#ficha-menos").addEventListener("click", () => { cantidad = Math.max(1, cantidad - 1); pintarFicha(); sonar("quitar"); });
-$("#ficha-mas").addEventListener("click", () => { cantidad = Math.min(99, cantidad + 1); pintarFicha(); sonar("elegir"); });
+$("#ficha-mas").addEventListener("click", () => { cantidad = Math.max(1, Math.min(libres(), cantidad + 1)); pintarFicha(); sonar("elegir"); });
 function faltaOpcion() {
-  if (actual.opciones.length && !opcionElegida) {
-    const fs = $("#ficha-opciones"); fs.classList.remove("falta"); void fs.offsetWidth; fs.classList.add("falta");
-    $(".chip", fs)?.focus();
-    return true;
-  }
-  return false;
+  if (!hayOpciones() || elegidas.size) return false;
+  const fs = $("#ficha-opciones"); fs.classList.remove("falta"); void fs.offsetWidth; fs.classList.add("falta");
+  if (buscaOpcion) { buscaOpcion = ""; $("#ficha-q").value = ""; pintarOpciones(); }
+  fs.scrollIntoView({ block: "start", behavior: REDUCIR ? "auto" : "smooth" });
+  $('[data-d="1"]:not(:disabled)', fs)?.focus({ preventScroll: true });
+  return true;
 }
 $("#ficha-agregar").addEventListener("click", () => {
   if (faltaOpcion()) return;
-  agregar(actual.id, opcionElegida, cantidad);
-  const origen = $("#ficha-foto");
+  if (!agregar(actual.id, lineasFicha())) { pintarOpciones(); return pintarFicha(); }
+  const origen = $("#ficha-foto"), n = elegidas.size;
   ficha.close();
   volar(origen.querySelector("img") ? origen : null);
-  avisar(`${actual.nombre} va en tu pedido`);
+  avisar(n > 1 ? `${n} opciones de ${actual.nombre} van en tu pedido` : `${actual.nombre} va en tu pedido`);
 });
 $("#ficha-solo").addEventListener("click", (e) => {
   if (faltaOpcion()) { e.preventDefault(); return; }
   sonar("enviar");
-  registrarPedido([{ id: actual.id, opcion: opcionElegida, cant: cantidad }], codigoSolo);
+  registrarPedido(lineasFicha().map(([opcion, cant]) => ({ id: actual.id, opcion, cant })), codigoSolo);
 });
 
 /* ---------- abrir/cerrar diálogos ---------- */
@@ -270,7 +329,7 @@ document.addEventListener("click", (e) => {
   if (mas) {
     const p = porId.get(mas.dataset.agregar);
     if (p.opciones.length) { abrirFicha(p.id); return; }
-    agregar(p.id);
+    if (!agregar(p.id)) return;
     volar(mas.closest(".tarjeta, .estante__item, .foco__slide, .abanico__carta")?.querySelector(".tarjeta__foto, .estante__foto, .foco__foto"));
     mas.classList.add("listo"); setTimeout(() => mas.classList.remove("listo"), 900);
     avisar(`${p.nombre} va en tu pedido`);
@@ -289,16 +348,47 @@ function contarBusqueda(n) {
   if (n < 0 || t.length < 3 || t === ultimaBusca) return; // con categoría elegida, "sin resultados" no es confiable
   tBusca = setTimeout(() => { ultimaBusca = t; registrar({ t: "buscar", q: t, n }); }, 1500);
 }
-function filtrar() {
+const PAGINA = 24;
+let tipo = "", hasta = PAGINA;
+const base = new Map(), tonos = new Map(), textoOpc = new Map(); // se preparan una vez: con cientos de productos se nota al escribir
+for (const p of productos) {
+  base.set(p.id, sinTildes(`${p.nombre} ${p.categoria} ${p.descripcion}`));
+  tonos.set(p.id, p.opciones.map((o) => sinTildes(o.nombre)));
+}
+for (const t of tarjetas) textoOpc.set(t.dataset.id, $(".tarjeta__opc", t)?.textContent);
+/* "Lip gloss Kiss" y "Gloss sandía" son del mismo tipo: gloss */
+const tipoDe = new Map(productos.map((p) => [p.id, p.nombre.split(/\s+/).find((w) => w.length > 2 && !/^(lip|body|mini|kit)$/i.test(w))?.toLowerCase() || ""]));
+function pintarTipos() {
+  const caja = $("#tipos"), cuenta = {};
+  for (const p of productos) if (p.categoria === cat) cuenta[tipoDe.get(p.id)] = (cuenta[tipoDe.get(p.id)] || 0) + 1;
+  const grupos = Object.entries(cuenta).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  caja.hidden = grupos.length < 2;
+  if (caja.hidden) { tipo = ""; return; }
+  caja.replaceChildren(...grupos.map(([t, n]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "tipo"; b.setAttribute("aria-pressed", String(t === tipo));
+    b.textContent = t[0].toUpperCase() + t.slice(1);
+    b.append(Object.assign(document.createElement("span"), { className: "num", textContent: n }));
+    b.addEventListener("click", () => { tipo = tipo === t ? "" : t; sonar("elegir"); $$(".tipo", caja).forEach((x) => x.setAttribute("aria-pressed", String(x === b && !!tipo))); filtrar(); });
+    return b;
+  }));
+}
+function filtrar(nuevo = true) {
+  if (nuevo) hasta = PAGINA;
   const palabras = sinTildes(q).split(/\s+/).filter(Boolean);
-  let visibles = 0, disp = 0;
-  tarjetas.forEach((t) => {
-    const p = porId.get(t.dataset.id);
-    const texto = sinTildes(`${p.nombre} ${p.categoria} ${p.descripcion} ${p.opciones.map((o) => o.nombre).join(" ")}`);
-    const ok = (!cat || p.categoria === cat) && palabras.every((w) => texto.includes(w));
-    t.hidden = !ok;
-    if (ok) { visibles++; if (!p.agotado) disp++; }
-  });
+  let disp = 0;
+  const pasan = new Set();
+  for (const t of tarjetas) {
+    const p = porId.get(t.dataset.id), sueltas = palabras.filter((w) => !base.get(p.id).includes(w)), ops = tonos.get(p.id);
+    if ((cat && p.categoria !== cat) || (tipo && tipoDe.get(p.id) !== tipo) || !sueltas.every((w) => ops.some((o) => o.includes(w)))) continue;
+    pasan.add(t); if (!p.agotado) disp++;
+    const opc = $(".tarjeta__opc", t); // si la búsqueda dio con un tono, decir cuál
+    if (opc) {
+      const i = sueltas.length ? ops.findIndex((o) => sueltas.every((w) => o.includes(w))) : -1;
+      opc.textContent = i < 0 ? textoOpc.get(p.id) : `${p.opciones[i].nombre}${ops.length > 1 ? ` y ${ops.length - 1} más` : ""}`;
+    }
+  }
+  const visibles = pasan.size;
   let lista = [...ordenOriginal];
   const pr = (t) => (t.dataset.precio ? +t.dataset.precio : Infinity);
   if (orden === "menor") lista.sort((a, b) => pr(a) - pr(b));
@@ -306,15 +396,25 @@ function filtrar() {
   if (orden === "az") lista.sort((a, b) => a.dataset.nombre.localeCompare(b.dataset.nombre, "es"));
   // agotados siempre al final
   lista.sort((a, b) => (a.dataset.agotado ? 1 : 0) - (b.dataset.agotado ? 1 : 0));
+  let puesto = 0;
+  for (const t of lista) t.hidden = !pasan.has(t) || ++puesto > hasta;
   rejilla.append(...lista);
   contarBusqueda(cat ? -1 : visibles);
   $("#vacio").hidden = visibles > 0;
+  const faltan = visibles - hasta;
+  $("#ver-mas").hidden = faltan <= 0;
+  $("#ver-mas").textContent = `Ver ${Math.min(PAGINA, faltan)} más`;
   $("#conteo").textContent = visibles === productos.length ? `${disp} disponibles de ${visibles}` : `${visibles} ${visibles === 1 ? "producto" : "productos"}${q ? ` para “${q}”` : ""}`;
 }
+$("#ver-mas").addEventListener("click", () => {
+  const n = hasta; hasta += PAGINA; filtrar(false);
+  $$(".tarjeta:not([hidden]) .tarjeta__foto", rejilla)[n]?.focus({ preventScroll: true });
+});
+filtrar();
 $$(".pestana").forEach((b) => b.addEventListener("click", () => {
   cat = b.dataset.cat; sonar("elegir");
   $$(".pestana").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  filtrar();
+  tipo = ""; pintarTipos(); filtrar();
 }));
 const qInput = $("#q");
 qInput.addEventListener("input", () => { q = qInput.value.trim(); filtrar(); });
@@ -327,8 +427,65 @@ $("#buscador-portada").addEventListener("submit", (e) => {
 $("#limpiar").addEventListener("click", () => {
   q = ""; cat = ""; qInput.value = ""; $("#q-portada").value = "";
   $$(".pestana").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.cat === "")));
-  filtrar();
+  tipo = ""; pintarTipos(); filtrar();
 });
+
+/* ---------- inventario ---------- */
+for (const p of productos) p.fijo = p.agotado; // marcado en el editor o sin precio
+const preciosHtml = new Map();
+function pintarAgotado(p) {
+  $$(`[data-agregar="${p.id}"]`).forEach((b) => {
+    b.disabled = p.agotado;
+    const suelto = b.closest(".estante__item"); // los antojitos agotados no se muestran
+    if (suelto) suelto.hidden = p.agotado;
+  });
+  const t = tarjetas.find((x) => x.dataset.id === p.id), precio = t?.querySelector(".precio");
+  if (!t) return;
+  if (!preciosHtml.has(p.id)) preciosHtml.set(p.id, precio.innerHTML);
+  t.dataset.agotado = p.agotado ? "1" : "";
+  precio.classList.toggle("precio--agotado", p.agotado);
+  if (p.agotado) precio.textContent = "Agotado"; else precio.innerHTML = preciosHtml.get(p.id);
+  const nuevo = t.querySelector(".holo");
+  if (nuevo) nuevo.hidden = p.agotado;
+}
+/* quita del pedido lo que ya no hay y lo dice una sola vez */
+function ajustarPedido() {
+  if (codigo?.firma && codigo.firma === firma(pedido)) return; // ya lo envió: esas unidades son las suyas
+  const fuera = [], menos = [];
+  pedido = pedido.filter((l) => {
+    const p = porId.get(l.id), max = p.agotado ? 0 : tope(l.id, l.opcion);
+    const n = p.nombre + (l.opcion ? ` (${l.opcion})` : "");
+    if (max < 1) { fuera.push(n); return false; }
+    if (l.cant > max) { l.cant = max; menos.push(n); }
+    return true;
+  });
+  if (fuera.length + menos.length) {
+    guardar();
+    const decir = (x) => x.slice(0, 2).join(", ") + (x.length > 2 ? ` y ${x.length - 2} más` : "");
+    avisar([fuera.length && `Ya no hay ${decir(fuera)}. ${fuera.length === 1 ? "Lo quitamos" : "Los quitamos"} de tu pedido`, menos.length && `Ajustamos ${decir(menos)} a lo que queda`].filter(Boolean).join(". "), 6000);
+  }
+  pintarPedido();
+}
+let revisado = 0;
+async function revisarInventario() {
+  revisado = Date.now();
+  try {
+    const r = await fetch("/api/existencias");
+    if (!r.ok) return;
+    quedan = await r.json();
+  } catch { return; } // sin respuesta la tienda funciona igual que siempre
+  let cambio = false;
+  for (const p of productos) {
+    const ahora = p.fijo || estadoDeProducto(p.id, p.opciones.map((o) => o.nombre), quedan).cero;
+    if (ahora !== p.agotado) { p.agotado = ahora; pintarAgotado(p); cambio = true; }
+  }
+  if (cambio) filtrar(false);
+  if (ficha.open) { pintarOpciones(); pintarFicha(); }
+  ajustarPedido();
+}
+revisarInventario();
+// al volver a la pestaña después de un rato, mirar otra vez
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - revisado > 120000) revisarInventario(); });
 
 /* ---------- cabecera sólida al bajar ---------- */
 const cabecera = $("#cabecera"), portada = $(".portada");
@@ -342,9 +499,9 @@ $$("[data-ir-cat]").forEach((b) => b.addEventListener("click", () => {
 
 /* ---------- sorpréndeme ---------- */
 const sorpresa = $("#sorpresa"), mazo = $("#sorpresa-mazo");
-const candidatos = productos.filter((p) => !p.agotado && p.foto);
 let elegido = null, recientes = [];
 function sacarCarta() {
+  const candidatos = productos.filter((p) => !p.agotado && p.foto);
   let opciones = candidatos.filter((p) => !recientes.includes(p.id));
   if (!opciones.length) { recientes = []; opciones = candidatos; }
   elegido = opciones[Math.floor(Math.random() * opciones.length)];
@@ -370,10 +527,10 @@ $("#sorpresa-otro").addEventListener("click", () => { sacarCarta(); sonar("carta
 $("#sorpresa-quiero").addEventListener("click", () => {
   const p = elegido;
   if (p.opciones.length) { sorpresa.close(); abrirFicha(p.id); return; }
-  agregar(p.id);
-  volar(mazo.querySelector(".carta:not(.sale)"));
+  const va = agregar(p.id);
+  if (va) volar(mazo.querySelector(".carta:not(.sale)"));
   sorpresa.close();
-  avisar(`${p.nombre} va en tu pedido`);
+  if (va) avisar(`${p.nombre} va en tu pedido`);
 });
 
 /* ---------- carrusel destacado ---------- */

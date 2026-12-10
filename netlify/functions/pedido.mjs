@@ -1,7 +1,9 @@
 // Pedidos del panel. Pide la clave PANEL_CLAVE.
 // GET: los pedidos del último año, para buscar por código o producto.
-// POST: cambia el estado de uno (vendido, perdido o por confirmar).
+// POST: cambia el estado de uno (vendido, perdido o por confirmar) y ajusta el inventario.
 import { getStore } from "@netlify/blobs";
+import { aplicarPedido } from "../../src/lib/inventario.js";
+import { cambiarInventario } from "../../src/lib/inventario-servidor.js";
 
 const ESTADOS = new Set(["vendido", "perdido", "pendiente"]);
 
@@ -27,11 +29,16 @@ export default async (req) => {
     const actual = await store.getWithMetadata("mes/" + mes, { type: "json" });
     const pedido = actual?.data?.lista?.find((p) => p.c === codigo);
     if (!pedido) return Response.json({ error: "Ese pedido ya no está en la lista." }, { status: 404 });
+    const antes = pedido.e;
     delete pedido.e; delete pedido.v;
     if (estado !== "pendiente") pedido.e = estado;
     if (estado === "vendido" && valor != null && valor !== pedido.total) pedido.v = valor;
     const res = await store.setJSON("mes/" + mes, actual.data, { onlyIfMatch: actual.etag });
-    if (res.modified) return Response.json({ pedido }, { headers: { "cache-control": "no-store" } });
+    if (!res.modified) continue;
+    // null = la venta quedó guardada pero las unidades no; el panel lo avisa
+    const inventario = (antes === "vendido") === (pedido.e === "vendido") ? undefined
+      : await cambiarInventario((inv) => aplicarPedido(inv, antes, pedido)).catch(() => null);
+    return Response.json({ pedido, inventario }, { headers: { "cache-control": "no-store" } });
   }
   return Response.json({ error: "Hay mucho movimiento. Intenta de nuevo." }, { status: 503 });
 };

@@ -1,11 +1,22 @@
 // Datos inventados para conocer el panel antes de tener visitas reales. No se mezclan con los reales.
+import { ajustar, aplicarPedido, clavesDe } from "../lib/inventario.js";
 import { diasConVentas, resumenVentas, sumarConteos } from "../lib/ventas.js";
 
 const cache = {}; // se conserva mientras la página está abierta, para poder probar los cambios
 export let pedidosEjemplo = () => [];
+const inv = { n: {} };
+export const ajustarEjemplo = (c) => ajustar(inv, c);
+function contarEjemplo(catalogo) {
+  const unidades = [14, 6, 2, 22, 9, 1, 11, 30, 5, 3, 17, 8];
+  Object.entries(catalogo).forEach(([id, p], i) => {
+    if (i % 9 === 8) return; // algunos quedan sin contar
+    clavesDe(id, p.o).forEach((k, j) => { inv.n[k] = p.a ? 0 : unidades[(i * 5 + j * 7) % 12]; });
+  });
+}
 export function guardarEjemplo(p) {
-  const lista = cache[p.f.slice(0, 7)].lista;
-  lista[lista.findIndex((x) => x.c === p.c)] = p;
+  const lista = cache[p.f.slice(0, 7)].lista, i = lista.findIndex((x) => x.c === p.c);
+  aplicarPedido(inv, lista[i].e, p);
+  lista[i] = p;
 }
 
 export function ejemplo(mesPedido, hoy, catalogo) {
@@ -107,7 +118,9 @@ export function ejemplo(mesPedido, hoy, catalogo) {
   const previo = mover(mes, -1);
   pedidosEjemplo = () => meses.flatMap((m) => mesDe(m).lista);
   const dos = [mesDe(mesActual), mesDe(mover(mesActual, -1))];
+  if (!Object.keys(inv.n).length) contarEjemplo(catalogo);
   return {
+    inventario: inv.n,
     recientes: { avisos: sumarConteos(...dos.map((r) => r.avisos)), vistas: sumarConteos(...dos.map((r) => r.vistas)) },
     mes, meses,
     pendientes: meses.filter((m) => m !== mes).flatMap((m) => mesDe(m).lista.filter((p) => !p.e)).sort((x, y) => (x.f < y.f ? 1 : -1)),
