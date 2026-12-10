@@ -214,7 +214,7 @@ document.addEventListener("click", (e) => {
     const p = porId.get(mas.dataset.agregar);
     if (p.opciones.length) { abrirFicha(p.id); return; }
     agregar(p.id);
-    volar(mas.closest(".tarjeta").querySelector(".tarjeta__foto"));
+    volar(mas.closest(".tarjeta, .estante__item, .foco__slide, .abanico__carta")?.querySelector(".tarjeta__foto, .estante__foto, .foco__foto"));
     mas.classList.add("listo"); setTimeout(() => mas.classList.remove("listo"), 900);
     avisar(`${p.nombre} va en tu pedido`);
   }
@@ -268,32 +268,178 @@ $("#limpiar").addEventListener("click", () => {
 const cabecera = $("#cabecera"), portada = $(".portada");
 new IntersectionObserver(([e]) => cabecera.classList.toggle("solida", !e.isIntersecting), { rootMargin: "-80px 0px 0px 0px" }).observe(portada);
 
-/* ---------- calcomanías arrastrables de la portada ---------- */
-let capa = 10;
-$$(".calco").forEach((c) => {
-  let x0 = 0, y0 = 0, px = 0, py = 0, movio = false, id = null;
-  c.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    id = e.pointerId; movio = false; c.classList.remove("movido");
-    x0 = e.clientX - px; y0 = e.clientY - py;
-    c.setPointerCapture(id);
-  });
-  c.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== id) return;
-    const nx = e.clientX - x0, ny = e.clientY - y0;
-    if (!movio && Math.hypot(nx - px, ny - py) < 6) return;
-    if (!movio) { movio = true; c.classList.add("arrastrando"); c.style.zIndex = ++capa; }
-    px = nx; py = ny;
-    c.style.setProperty("--x", px + "px"); c.style.setProperty("--y", py + "px");
-  });
-  const soltar = (e) => {
-    if (e.pointerId !== id) return;
-    id = null; c.classList.remove("arrastrando");
-    if (movio) { c.classList.add("movido"); setTimeout(() => c.classList.remove("movido"), 0); }
-  };
-  c.addEventListener("pointerup", soltar);
-  c.addEventListener("pointercancel", soltar);
+/* ---------- categorías redondas ---------- */
+$$("[data-ir-cat]").forEach((b) => b.addEventListener("click", () => {
+  $(`.pestana[data-cat="${b.dataset.irCat}"]`)?.click();
+  $("#catalogo").scrollIntoView({ behavior: REDUCIR ? "auto" : "smooth" });
+}));
+
+/* ---------- sorpréndeme ---------- */
+const sorpresa = $("#sorpresa"), mazo = $("#sorpresa-mazo");
+const candidatos = productos.filter((p) => !p.agotado && p.foto);
+let elegido = null, recientes = [];
+function sacarCarta() {
+  let opciones = candidatos.filter((p) => !recientes.includes(p.id));
+  if (!opciones.length) { recientes = []; opciones = candidatos; }
+  elegido = opciones[Math.floor(Math.random() * opciones.length)];
+  recientes = [...recientes.slice(-8), elegido.id];
+  const vieja = mazo.querySelector(".carta:not(.sale)");
+  if (vieja) { vieja.classList.add("sale"); setTimeout(() => vieja.remove(), REDUCIR ? 0 : 450); }
+  const carta = document.createElement("div");
+  carta.className = "carta entra";
+  carta.style.setProperty("--g", (Math.random() * 8 - 4).toFixed(1) + "deg");
+  carta.innerHTML = `<img src="${elegido.foto}" alt="" style="object-position:${elegido.enfoque}" width="256" height="320"><p class="carta__nombre"></p><span class="precio num"></span>`;
+  carta.querySelector("img").alt = elegido.nombre;
+  carta.querySelector(".carta__nombre").textContent = elegido.nombre;
+  const varios = new Set(elegido.opciones.map((o) => o.precio).filter(Boolean)).size > 1;
+  carta.querySelector(".precio").textContent = (varios ? "desde " : "") + pesos(Math.min(elegido.precio, ...elegido.opciones.map((o) => o.precio || elegido.precio)));
+  mazo.append(carta);
+}
+$("#abrir-sorpresa").addEventListener("click", () => {
+  mazo.replaceChildren(); recientes = [];
+  sorpresa.showModal(); sacarCarta();
+  registrar({ t: "ver", id: elegido.id });
 });
+$("#sorpresa-otro").addEventListener("click", () => { sacarCarta(); registrar({ t: "ver", id: elegido.id }); });
+$("#sorpresa-quiero").addEventListener("click", () => {
+  const p = elegido;
+  if (p.opciones.length) { sorpresa.close(); abrirFicha(p.id); return; }
+  agregar(p.id);
+  volar(mazo.querySelector(".carta:not(.sale)"));
+  sorpresa.close();
+  avisar(`${p.nombre} va en tu pedido`);
+});
+
+/* ---------- carrusel destacado ---------- */
+const foco = $("#foco");
+if (foco) {
+  const slides = $$(".foco__slide", foco), minis = $$(".foco__mini", foco);
+  const tema = $("#tema");
+  const INTERVALO = 4500;
+  let actualI = 0, reloj = null, pausadoUsuario = REDUCIR, pausadoHover = false, focoActivo = false;
+  foco.style.setProperty("--intervalo", INTERVALO + "ms");
+
+  function pintarColor(i) {
+    const f = slides[i].dataset.fondo;
+    if (!focoActivo) return;
+    document.documentElement.style.setProperty("--foco", f);
+    if (tema && !cabecera.classList.contains("solida")) tema.content = getComputedStyle(portada).backgroundColor;
+  }
+  function ir(i, manual = false) {
+    i = (i + slides.length) % slides.length;
+    if (i === actualI && !manual) return;
+    const viejo = slides[actualI];
+    viejo.classList.remove("activo"); viejo.classList.add("sale"); viejo.setAttribute("aria-hidden", "true");
+    $$("button", viejo).forEach((b) => (b.tabIndex = -1));
+    setTimeout(() => viejo.classList.remove("sale"), 700);
+    const nuevo = slides[i];
+    nuevo.classList.remove("sale"); nuevo.classList.add("activo"); nuevo.removeAttribute("aria-hidden");
+    $$("button", nuevo).forEach((b) => (b.tabIndex = 0));
+    minis.forEach((m, k) => m.setAttribute("aria-selected", String(k === i)));
+    // reinicia la barra de progreso
+    const barra = $(".foco__barra", minis[i]); barra.style.display = "none"; void barra.offsetWidth; barra.style.display = "";
+    minis[i].scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    actualI = i;
+    pintarColor(i);
+    programar();
+  }
+  function programar() {
+    clearTimeout(reloj);
+    if (!focoActivo) return;
+    const pausado = pausadoUsuario || pausadoHover;
+    foco.classList.toggle("pausado", pausado);
+    if (!pausado) reloj = setTimeout(() => ir(actualI + 1), INTERVALO);
+  }
+  // pausar al pasar el mouse o con el teclado dentro
+  foco.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { pausadoHover = true; programar(); } });
+  foco.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { pausadoHover = false; programar(); } });
+  foco.addEventListener("focusin", () => { pausadoHover = true; programar(); });
+  foco.addEventListener("focusout", (e) => { if (!foco.contains(e.relatedTarget)) { pausadoHover = false; programar(); } });
+  $("#foco-sig").addEventListener("click", () => ir(actualI + 1, true));
+  $("#foco-ant").addEventListener("click", () => ir(actualI - 1, true));
+  minis.forEach((m) => m.addEventListener("click", () => ir(+m.dataset.ir, true)));
+  const pausa = $("#foco-pausa");
+  pausa.setAttribute("aria-pressed", String(pausadoUsuario));
+  pausa.setAttribute("aria-label", pausadoUsuario ? "Reproducir" : "Pausar");
+  pausa.addEventListener("click", () => {
+    pausadoUsuario = !pausadoUsuario;
+    pausa.setAttribute("aria-pressed", String(pausadoUsuario));
+    pausa.setAttribute("aria-label", pausadoUsuario ? "Reproducir" : "Pausar");
+    programar();
+  });
+  // deslizar con el dedo
+  const escena = $("#foco-escena");
+  let x0 = null, y0 = 0;
+  escena.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  escena.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) ir(actualI + (dx < 0 ? 1 : -1), true);
+    x0 = null;
+  });
+  // no gastar batería cuando no se ve
+  new IntersectionObserver(([e]) => { if (!e.isIntersecting) clearTimeout(reloj); else programar(); }).observe(foco);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(reloj); else programar(); });
+  window.iniciarFoco = () => { focoActivo = true; pintarColor(actualI); programar(); };
+  window.pararFoco = () => { focoActivo = false; clearTimeout(reloj); };
+}
+
+/* ---------- estilos de portada: abanico + selector ---------- */
+const portadaEl = $("#portada");
+const abanicoEl = $("#abanico");
+let relojAbanico = null;
+if (abanicoEl) {
+  const cartas = $$(".abanico__carta", abanicoEl);
+  const n = cartas.length;
+  let orden = cartas.map((_, i) => i); // orden[pos] = índice de carta
+  function ubicar() {
+    orden.forEach((ci, pos) => {
+      const c = cartas[ci];
+      const lado = pos === 0 ? 0 : pos % 2 ? -1 : 1;
+      c.style.setProperty("--lado", lado);
+      c.style.setProperty("--paso", Math.ceil(pos / 2));
+      c.style.zIndex = String(20 - pos);
+      c.tabIndex = pos === 0 ? 0 : -1;
+    });
+  }
+  function barajar() {
+    const frente = cartas[orden[0]];
+    frente.classList.remove("barajar"); void frente.offsetWidth; frente.classList.add("barajar");
+    setTimeout(() => { orden = [...orden.slice(1), orden[0]]; ubicar(); }, REDUCIR ? 0 : 280);
+  }
+  let encima = false;
+  abanicoEl.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") encima = true; });
+  abanicoEl.addEventListener("pointerleave", () => { encima = false; });
+  window.iniciarAbanico = () => {
+    clearInterval(relojAbanico);
+    if (!REDUCIR) relojAbanico = setInterval(() => { if (!encima && !document.hidden) barajar(); }, 3000);
+  };
+  window.pararAbanico = () => clearInterval(relojAbanico);
+  ubicar();
+}
+
+function aplicarEstilo(v) {
+  portadaEl.dataset.hero = v;
+  $$("#selector [data-estilo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.estilo === v)));
+  if (v === "foco") { window.iniciarFoco?.(); } else { window.pararFoco?.(); document.documentElement.style.removeProperty("--foco"); }
+  if (v === "abanico") window.iniciarAbanico?.(); else window.pararAbanico?.();
+  $("#burbujas").querySelectorAll(".burbuja").forEach((b) => (b.tabIndex = v === "burbujas" ? 0 : -1));
+}
+// vista previa: /?opciones muestra el selector para comparar estilos
+const params = new URLSearchParams(location.search);
+if (params.has("opciones") || params.has("portada")) {
+  const sel = $("#selector"); sel.hidden = false;
+  $$("[data-estilo]", sel).forEach((b) => b.addEventListener("click", () => {
+    aplicarEstilo(b.dataset.estilo);
+    try { sessionStorage.setItem("glousi_portada", b.dataset.estilo); } catch {}
+  }));
+  let guardado = params.get("portada");
+  try { guardado ||= sessionStorage.getItem("glousi_portada"); } catch {}
+  if (guardado && $(`[data-estilo="${guardado}"]`, sel)) aplicarEstilo(guardado);
+  else aplicarEstilo(portadaEl.dataset.hero);
+} else {
+  aplicarEstilo(portadaEl.dataset.hero);
+}
 
 pintarPedido();
 filtrar();

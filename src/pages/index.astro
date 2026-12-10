@@ -3,7 +3,9 @@ import "@fontsource/bagel-fat-one/latin-400.css";
 import "@fontsource-variable/nunito/index.css";
 import "../styles/global.css";
 import Icono from "../components/Icono.astro";
+import Logo from "../components/Logo.astro";
 import { productos, tienda, CATEGORIAS, pesos } from "../lib/catalogo.js";
+import { colorDe } from "../lib/colores.js";
 
 const lista = productos();
 const disponibles = lista.filter((p) => !p.agotado);
@@ -11,12 +13,28 @@ const disponibles = lista.filter((p) => !p.agotado);
 const portada = ["gloss-magic-sandia", "espejo-concha", "helado-corporal", "gloss-conejito", "gorro-satin", "body-lotion-cherry", "espejo-planetas"]
   .map((id) => lista.find((p) => p.id === id))
   .filter(Boolean);
+let elegidos = disponibles.filter((p) => p.destacado && p.foto);
+if (elegidos.length < 3) elegidos = disponibles.filter((p) => p.foto).slice(0, 8);
+const destacados = await Promise.all(elegidos.slice(0, 10).map(async (p) => ({ ...p, color: await colorDe(p.foto) })));
+const ESTILOS = ["foco", "vitrina", "abanico", "columnas", "burbujas"];
+const estilo = ESTILOS.includes(tienda.heroEstilo) ? tienda.heroEstilo : "foco";
+const anillo = disponibles.filter((p) => p.foto && p.destacado).slice(0, 10);
+const abanico = destacados.slice(0, 7);
+const burbujas = disponibles.filter((p) => p.foto && p.ajuste !== "contener" && !["base-liquida", "corrector-ojeras", "lip-liner", "rubor-compacto", "kit-salicilico", "lapiz-cejas"].includes(p.id)).slice(0, 16)
+  .map((p, i) => ({ ...p, x: [8, 62, 34, 86, 18, 74, 48, 92, 26, 56, 4, 80, 40, 68, 14, 96][i], t: 74 + ((i * 37) % 56), d: (i * 1.9) % 14, dur: 13 + ((i * 7) % 9) }));
+const paraMuro = disponibles.filter((p) => p.foto && !["base-liquida", "corrector-ojeras", "lip-liner", "rubor-compacto", "kit-salicilico", "lapiz-cejas"].includes(p.id));
+const columnas = [0, 1, 2, 3].map((c) => paraMuro.filter((_, i) => i % 4 === c));
 const conteo = Object.fromEntries(CATEGORIAS.map((c) => [c, lista.filter((p) => p.categoria === c).length]));
 const desde = (p) => {
   const precios = [p.precio, ...p.opciones.map((o) => o.precio)].filter(Boolean);
   return Math.min(...precios);
 };
 const variosPrecios = (p) => new Set(p.opciones.map((o) => o.precio).filter(Boolean)).size > 1;
+const fotoCat = { Labios: "gloss-caritas", Rostro: "lapiz-ojos", Cuerpo: "helado-corporal", Cabello: "gorro-satin", Espejos: "espejo-rosado", Kits: "exfoliante-azucar" };
+const categoriasVisuales = CATEGORIAS.filter((c) => conteo[c]).map((c) => ({ c, n: conteo[c], foto: lista.find((p) => p.id === fotoCat[c])?.foto || "" }));
+const antojitos = disponibles.filter((p) => p.opciones.length === 0 && p.precio <= 5000).sort((a, b) => a.precio - b.precio);
+const cinta = ["Gloss mágicos", "Cremas Vive Beauty", "Espejitos de bolso", "Skincare", "Pedidos por WhatsApp", "Envío coordinado"];
+const destellos = [[4, 9, 30], [46, 4, 22], [93, 12, 26], [52, 90, 24], [2, 62, 20], [96, 58, 34], [40, 47, 16], [72, 3, 18], [24, 92, 22], [86, 86, 20]];
 const datos = JSON.stringify({ tienda: { whatsapp: tienda.whatsapp, grupo: tienda.grupoMayoristas }, productos: lista });
 const titulo = "Glousi | Maquillaje, skincare y accesorios";
 const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido y envíalo por WhatsApp.";
@@ -28,7 +46,7 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{titulo}</title>
     <meta name="description" content={descripcion} />
-    <meta name="theme-color" content="#FF4FA0" />
+    <meta name="theme-color" content="#AD6CE6" id="tema" />
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
     <meta property="og:type" content="website" />
@@ -45,7 +63,7 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
     <header class="cabecera" id="cabecera">
       <div class="envoltura cabecera__fila">
         <a class="marca" href="/" aria-label="Glousi, inicio">
-          <span class="marca__nombre">glousi</span>
+          <Logo />
         </a>
         <nav class="cabecera__nav" aria-label="Secciones">
           <a href="#catalogo">Catálogo</a>
@@ -60,7 +78,19 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
     </header>
 
     <main>
-      <section class="portada" aria-labelledby="titulo-portada">
+      <section class="portada" aria-labelledby="titulo-portada" id="portada" data-hero={estilo}>
+        <div class="burbujas" id="burbujas" aria-label="Productos flotando. Toca uno para verlo.">
+          {burbujas.map((p) => (
+            <button class="burbuja" type="button" data-ver={p.id} tabindex="-1" style={`--x:${p.x}%;--t:${p.t}px;--d:-${p.d.toFixed(1)}s;--dur:${p.dur}s`} aria-label={`Ver ${p.nombre}`}>
+              <img src={p.foto} alt="" width="160" height="160" loading="lazy" decoding="async" style={`--enfoque:${p.enfoque}`} />
+            </button>
+          ))}
+        </div>
+        <div class="destellos" aria-hidden="true">
+          {destellos.map(([x, y, t], i) => (
+            <svg class="destello" style={`left:${x}%;top:${y}%;width:${t}px;--d:${(i * 0.37).toFixed(2)}s`} viewBox="0 0 24 24"><path d="M12 0c.8 6.4 5.6 11.2 12 12-6.4.8-11.2 5.6-12 12-.8-6.4-5.6-11.2-12-12C6.4 11.2 11.2 6.4 12 0z" /></svg>
+          ))}
+        </div>
         <div class="envoltura portada__rejilla">
           <div class="portada__texto">
             <h1 id="titulo-portada">Gloss, cremas y espejitos que se antojan.</h1>
@@ -74,19 +104,143 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
               <input id="q-portada" type="search" placeholder="Busca gloss, espejos…" autocomplete="off" enterkeyhint="search" />
               <button class="boton boton--tinta" type="submit">Buscar</button>
             </form>
+            <button class="sorprendeme" type="button" id="abrir-sorpresa">
+              <span class="sorprendeme__dado" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="8.5" cy="8.5" r="1.6"/><circle cx="15.5" cy="15.5" r="1.6"/><circle cx="15.5" cy="8.5" r="1.6"/><circle cx="8.5" cy="15.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/></svg>
+              </span>
+              <span>¿No sabes qué pedir? <b>Sorpréndeme</b></span>
+            </button>
           </div>
 
-          <div class="hoja" id="hoja" aria-label="Algunos productos. Toca uno para verlo.">
-            {portada.map((p, i) => (
-              <button class={`calco calco--${i}`} type="button" data-ver={p.id} style={`--g:${[-7, 5, -3, 8, -5, 4, -9][i]}deg`}>
-                <img src={p.foto} alt={p.nombre} width="256" height="320" loading={i < 3 ? "eager" : "lazy"} decoding="async" draggable="false" />
-                <span class="calco__precio num">{pesos(p.precio)}</span>
+          <div class="escenario">
+          <div class="foco" id="foco" role="region" aria-roledescription="carrusel" aria-label="Productos destacados">
+            <div class="foco__escena" id="foco-escena" aria-live="off">
+              {destacados.map((p, i) => (
+                <figure class={`foco__slide${i === 0 ? " activo" : ""}`} data-fondo={p.color.fondo} data-hondo={p.color.hondo} aria-roledescription="diapositiva" aria-label={`${i + 1} de ${destacados.length}`} aria-hidden={i === 0 ? undefined : "true"}>
+                  <button class="foco__foto" type="button" data-ver={p.id} tabindex={i === 0 ? 0 : -1} aria-label={`Ver ${p.nombre}`}>
+                    <img src={p.foto} alt="" width="256" height="320" loading={i < 2 ? "eager" : "lazy"} decoding="async" style={`--enfoque:${p.enfoque}`} />
+                  </button>
+                  <figcaption class="foco__info">
+                    <span class="foco__nombre">{p.nombre}</span>
+                    <span class="foco__fila">
+                      <span class="precio num">{p.opciones.some((o) => o.precio) ? "desde " : ""}{pesos(desde(p))}</span>
+                      <button class="foco__agregar" type="button" data-agregar={p.id} tabindex={i === 0 ? 0 : -1}><Icono nombre="mas" /> Agregar</button>
+                    </span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <div class="foco__controles">
+              <button class="foco__flecha" type="button" id="foco-ant" aria-label="Producto anterior"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+              <div class="foco__minis" role="tablist" aria-label="Elegir producto destacado">
+                {destacados.map((p, i) => (
+                  <button class="foco__mini" type="button" role="tab" data-ir={i} aria-selected={i === 0 ? "true" : "false"} aria-label={p.nombre}>
+                    <img src={p.foto} alt="" width="48" height="60" loading="lazy" decoding="async" style={`--enfoque:${p.enfoque}`} />
+                    <span class="foco__barra" aria-hidden="true"></span>
+                  </button>
+                ))}
+              </div>
+              <button class="foco__flecha" type="button" id="foco-sig" aria-label="Producto siguiente"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+              <button class="foco__pausa" type="button" id="foco-pausa" aria-label="Pausar" aria-pressed="false">
+                <svg class="ico ico-pausa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.5"/><rect x="13.5" y="5" width="4" height="14" rx="1.5"/></svg>
+                <svg class="ico ico-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>
               </button>
-            ))}
-            <p class="hoja__pista" aria-hidden="true"><span class="pista-fina">Arrástralos o tócalos</span><span class="pista-tactil">Toca uno para verlo</span></p>
+            </div>
+          </div>
+
+            <div class="vitrina" id="vitrina" aria-label="Productos destacados en vitrina giratoria">
+              <div class="vitrina__piso" aria-hidden="true"></div>
+              <div class="vitrina__anillo" style={`--n:${anillo.length}`}>
+                {anillo.map((p, k) => (
+                  <button class="vitrina__item" type="button" data-ver={p.id} style={`--k:${k}`} aria-label={`Ver ${p.nombre}, ${pesos(desde(p))}`}>
+                    <img src={p.foto} alt="" width="256" height="320" loading="lazy" decoding="async" style={`--enfoque:${p.enfoque}`} />
+                    <span class="vitrina__precio num">{pesos(desde(p))}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div class="abanico" id="abanico" aria-label="Productos destacados en abanico">
+              {abanico.map((p, k) => (
+                <button class="abanico__carta" type="button" data-ver={p.id} data-k={k} style={`--pos:${k}`} aria-label={`Ver ${p.nombre}, ${pesos(desde(p))}`}>
+                  <img src={p.foto} alt="" width="256" height="320" loading="lazy" decoding="async" style={`--enfoque:${p.enfoque}`} />
+                  <span class="abanico__pie"><span class="abanico__nombre">{p.nombre}</span><span class="precio num">{pesos(desde(p))}</span></span>
+                </button>
+              ))}
+            </div>
+
+            <div class="muro" id="muro" aria-label="Productos de Glousi. Toca uno para verlo.">
+              <div class="muro__giro">
+                {columnas.map((col, c) => (
+                  <div class={`muro__col muro__col--${c}`}>
+                    <div class="muro__pista">
+                      {[0, 1].map((copia) => col.map((p) => (
+                        <button class="muro__foto" type="button" data-ver={p.id} tabindex={copia ? -1 : 0} aria-hidden={copia ? "true" : undefined} aria-label={copia ? undefined : `Ver ${p.nombre}, ${pesos(desde(p))}`}>
+                          <img src={p.foto} alt="" width="256" height="320" loading="lazy" decoding="async" style={`--enfoque:${p.enfoque}`} />
+                          <span class="muro__precio num">{pesos(desde(p))}</span>
+                        </button>
+                      )))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      <div class="cintas" aria-hidden="true">
+        <div class="cinta cinta--atras"><div class="cinta__pista">
+          {[0, 1].map(() => cinta.map((t) => (<span>{t}<svg viewBox="0 0 24 24"><path d="M12 0c.8 6.4 5.6 11.2 12 12-6.4.8-11.2 5.6-12 12-.8-6.4-5.6-11.2-12-12C6.4 11.2 11.2 6.4 12 0z" /></svg></span>)))}
+        </div></div>
+        <div class="cinta cinta--frente"><div class="cinta__pista">
+          {[0, 1].map(() => cinta.map((t) => (<span>{t}<svg viewBox="0 0 24 24"><path d="M12 0c.8 6.4 5.6 11.2 12 12-6.4.8-11.2 5.6-12 12-.8-6.4-5.6-11.2-12-12C6.4 11.2 11.2 6.4 12 0z" /></svg></span>)))}
+        </div></div>
+      </div>
+
+      <section class="antojo" aria-labelledby="titulo-antojo">
+        <div class="envoltura">
+          <h2 id="titulo-antojo">¿Qué se te antoja hoy?</h2>
+          <ul class="redondos">
+            {categoriasVisuales.map(({ c, n, foto }, i) => (
+              <li>
+                <button type="button" class="redondo" data-ir-cat={c} style={`--g:${[-6, 4, -3, 7, -5, 3][i]}deg`}>
+                  <span class="redondo__foto">
+                    {foto ? <img src={foto} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="redondo__kit">{n}</span>}
+                  </span>
+                  <span class="redondo__nombre">{c}</span>
+                  <span class="redondo__n num">{n} {n === 1 ? "producto" : "productos"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {antojitos.length > 0 && (
+        <section class="antojitos" aria-labelledby="titulo-antojitos">
+          <div class="envoltura">
+            <div class="antojitos__cab">
+              <h2 id="titulo-antojitos">Antojitos de <span class="resalta num">$5.000</span> o menos</h2>
+              <p>Para sumar al pedido sin pensarlo mucho.</p>
+            </div>
+          </div>
+          <ul class="estante">
+            {antojitos.map((p, i) => (
+              <li class="estante__item" style={`--g:${[-3, 2, -1.5, 3, -2][i % 5]}deg`}>
+                <button class="estante__foto" type="button" data-ver={p.id} aria-label={`Ver ${p.nombre}`}>
+                  <img src={p.foto} alt="" width="256" height="320" loading="lazy" decoding="async" style={`--enfoque:${p.enfoque}`} />
+                </button>
+                <p class="estante__nombre">{p.nombre}</p>
+                <div class="tarjeta__pie">
+                  <span class="precio num">{pesos(p.precio)}</span>
+                  <button class="mas" type="button" data-agregar={p.id} aria-label={`Agregar ${p.nombre} al pedido`}><Icono nombre="mas" /></button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section class="catalogo" id="catalogo" aria-labelledby="titulo-catalogo">
         <div class="envoltura">
@@ -211,7 +365,7 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
     <footer class="pie">
       <div class="envoltura pie__rejilla">
         <div>
-          <p class="pie__marca">glousi</p>
+          <div class="pie__marca"><Logo clase="" /></div>
           <p>Maquillaje, skincare y accesorios. Pedidos por WhatsApp, envío coordinado.</p>
         </div>
         <div class="pie__enlaces">
@@ -275,6 +429,25 @@ const descripcion = "Gloss, cremas, espejos y skincare de Glousi. Arma tu pedido
         </div>
       </div>
     </dialog>
+
+    <dialog class="sorpresa" id="sorpresa" aria-labelledby="sorpresa-titulo">
+      <div class="sorpresa__caja">
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><Icono nombre="x" /></button>
+        <h2 id="sorpresa-titulo">Tu antojo sorpresa</h2>
+        <div class="sorpresa__mazo" id="sorpresa-mazo" aria-live="polite"></div>
+        <div class="sorpresa__acciones">
+          <button class="boton boton--borde" type="button" id="sorpresa-otro">Otro</button>
+          <button class="boton boton--tinta" type="button" id="sorpresa-quiero">¡Lo quiero!</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="selector" id="selector" hidden role="group" aria-label="Estilo de la portada">
+      <span class="selector__t">Portada:</span>
+      {[["foco", "Foco"], ["vitrina", "Vitrina 3D"], ["abanico", "Abanico"], ["columnas", "Columnas"], ["burbujas", "Burbujas"]].map(([v, t]) => (
+        <button type="button" data-estilo={v} aria-pressed={v === estilo ? "true" : "false"}>{t}</button>
+      ))}
+    </div>
 
     <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
 

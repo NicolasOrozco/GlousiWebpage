@@ -1,0 +1,6 @@
+---
+import logo from "../../public/marca/glousi-logo.svg?raw";
+const { clase = "marca__logo" } = Astro.props;
+const svg = logo.replace("<svg ", `<svg class="${clase}" `);
+---
+<Fragment set:html={svg} />

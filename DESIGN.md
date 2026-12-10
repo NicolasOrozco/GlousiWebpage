@@ -2,17 +2,22 @@
 
 World: **sticker sheet**. Products are glossy die-cut stickers peeled into a bag. Bright, playful, phone-first; distinct from the team's Clove page (dark plum, serif, gold).
 
-## Color (Committed: bubblegum carries the hero and header)
+## Logo
+`public/marca/glousi-logo.svg`: vector trace of the official script wordmark with sparkles (single path, `currentColor`). White on purple in the header; purple on light grounds. Favicon: white four-point sparkle on purple.
+
+## Color (Committed: brand purple carries hero and header)
 | Token | Hex | Role |
 |---|---|---|
-| `--chicle` | #FF4FA0 | Hero/header field, kit tiles, step numbers |
-| `--algodon` | #FFE8F3 | Page ground, chips, steppers |
-| `--tinta` | #2B0A3D | Text, primary buttons, bag |
-| `--tinta-suave` | #6A3560 | Secondary text |
-| `--lima` | #D4F53C | Price stickers, counts, selection |
-| `--cereza` | #D4123A | Wholesale band only |
-| `--wa` | #1C8F4C | Send-to-WhatsApp button only |
-Text on chicle is always ink, never white.
+| `--chicle` | #AD6CE6 | Brand purple (logo background): hero/header field, kit tiles, step numbers |
+| `--chicle-hondo` | #7B3FC4 | Deep purple accents, category label |
+| `--algodon` | #F5EFFD | Page ground (lavender) |
+| `--algodon-2` | #E8DBFB | Hover/soft fills |
+| `--tinta` | #24093F | Text, primary buttons, wholesale band |
+| `--tinta-suave` | #5D3F7C | Secondary text |
+| `--lima` | #D4F53C | Price tags, counts, selection (complement to purple) |
+| `--rosa` | #FF5FA8 | Sparkles, tape stars |
+| `--wa` | #1C8F4C | Send-to-WhatsApp only |
+Text on purple is ink; white only for the logo and large display.
 
 ## Type
 - Display and prices: **Bagel Fat One** (self-hosted via @fontsource). Headlines −0.02 to −0.03em.
@@ -27,5 +32,14 @@ Text on chicle is always ink, never white.
 - Pills everywhere (radius 99px). Hero bottom edge is a scalloped die-cut.
 - Dialogs: bottom sheets on phone, centered card (product) / right drawer (order) on desktop.
 
+## Hero styles
+Chosen in the editor (`Datos de la tienda → Estilo de la portada`, `heroEstilo`); preview all with `/?opciones`.
+- **foco**: one large product, background color computed from each photo (`src/lib/colores.js`).
+- **vitrina**: 3D rotating ring of featured products, pauses on hover.
+- **abanico**: fan of cards that shuffles every 3 s, spreads on hover.
+- **columnas**: tilted endless photo columns.
+- **burbujas**: products float up as glossy bubbles behind/right of the headline.
+Featured products come from the `destacado` flag.
+
 ## Motion
-Spring ease `cubic-bezier(.34,1.56,.64,1)` for small pops; expo-out for sheets. One signature moment: sticker flight to the bag. Reduced motion disables all.
+Spring ease `cubic-bezier(.34,1.56,.64,1)` for small pops; expo-out for sheets. Signature moments: the color-shifting spotlight and the sticker flight to the bag. Reduced motion disables all.

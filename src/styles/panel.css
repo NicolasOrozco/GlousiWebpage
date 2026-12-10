@@ -1,5 +1,6 @@
 .panel { background: var(--algodon); }
 .panel__cab { background: var(--chicle); padding: 14px 0; }
+.panel .marca__logo { width: 110px; }
 .panel__fila { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .panel__titulo { font-weight: 900; }
 .panel__link { margin-left: auto; font-weight: 800; background: var(--blanco); padding: 10px 16px; border-radius: 99px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }

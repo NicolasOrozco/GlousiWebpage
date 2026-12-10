@@ -65,6 +65,7 @@ collections:
           - { label: "Precio propio (opcional, si cambia)", name: precio, widget: number, value_type: int, required: false }
       - { label: Agotado, name: agotado, widget: boolean, default: false }
       - { label: "Marcar como nuevo", name: nuevo, widget: boolean, default: false }
+      - { label: "Destacado en la portada", name: destacado, widget: boolean, default: false, hint: "Aparece en el carrusel grande de arriba. Lo ideal: entre 5 y 10 productos." }
       - { label: "Orden en el catálogo (1 = primero)", name: orden, widget: number, value_type: int, default: 100 }
 
   - name: tienda
@@ -81,3 +82,13 @@ collections:
           - { label: Enlace del grupo de mayoristas, name: grupoMayoristas, widget: string }
           - { label: "Compra mínima de mayorista (unidades)", name: minimoMayorista, widget: number, value_type: int, min: 1 }
           - { label: País o ciudad, name: ciudad, widget: string }
+          - label: Estilo de la portada
+            name: heroEstilo
+            widget: select
+            default: foco
+            options:
+              - { label: "Foco (un producto grande, el color cambia)", value: foco }
+              - { label: "Vitrina 3D giratoria", value: vitrina }
+              - { label: "Abanico de cartas", value: abanico }
+              - { label: "Columnas infinitas", value: columnas }
+              - { label: "Burbujas flotantes", value: burbujas }

@@ -4,6 +4,7 @@ import "@fontsource-variable/nunito/index.css";
 import "../styles/global.css";
 import "../styles/panel.css";
 import { productos } from "../lib/catalogo.js";
+import Logo from "../components/Logo.astro";
 const nombres = JSON.stringify(Object.fromEntries(productos().map((p) => [p.id, { n: p.nombre, f: p.foto }])));
 ---
 <!doctype html>
@@ -18,7 +19,7 @@ const nombres = JSON.stringify(Object.fromEntries(productos().map((p) => [p.id, 
   <body class="panel">
     <header class="panel__cab">
       <div class="envoltura panel__fila">
-        <a class="marca" href="/"><span class="marca__nombre">glousi</span></a>
+        <a class="marca" href="/" aria-label="Glousi, inicio"><Logo /></a>
         <span class="panel__titulo">Panel de la tienda</span>
         <a class="panel__link" href="/admin/">Editar productos</a>
       </div>

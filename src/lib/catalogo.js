@@ -24,6 +24,7 @@ export function productos() {
         })),
         agotado: !!d.agotado || !(typeof d.precio === "number" && d.precio > 0),
         nuevo: !!d.nuevo,
+        destacado: !!d.destacado,
         orden: typeof d.orden === "number" ? d.orden : 999,
         // precioMayorista se queda fuera a propósito: el sitio vende al detal.
       };
